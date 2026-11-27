@@ -1,0 +1,213 @@
+category: terraform-ansible
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3i01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: Как Ansible работает под капотом и что нужно на управляемой ноде
+      ru: Как Ansible работает под капотом и что нужно на управляемой ноде
+    code: null
+  expected_points:
+  - 'Ansible работает без агента по push-модели: управляющая машина подключается по SSH (или WinRM для Windows), для каждой задачи генерирует Python-скрипт модуля с аргументами, копирует его во временный каталог на хосте, запускает интерпретатором Python хоста, получает результат в JSON и удаляет скрипт.'
+  - Никакого постоянного процесса на хосте нет.
+  - Чтение inventory и переменных, сборка списка хостов.
+  - Сбор фактов (модуль setup) — тоже Python на хосте.
+  - 'Для каждой задачи: рендер аргументов через Jinja2, упаковка модуля (AnsiballZ), передача по SSH (с pipelining = True — через stdin, без копирования файла), выполнение, JSON с changed, failed, результатом.'
+  - По умолчанию задачи идут по всем хостам параллельно (forks, по умолчанию 5), хосты ждут друг друга на каждой задаче (стратегия linear).
+- id: ri-b3i02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Общий Ansible-репозиторий для нескольких инженеров: роли, коллекции, структура'
+      ru: 'Общий Ansible-репозиторий для нескольких инженеров: роли, коллекции, структура'
+    code: null
+  expected_points:
+  - Код раскладывается на роли с единым интерфейсом через переменные, роли переиспользуются в разных плейбуках, общие роли выносятся в коллекции или отдельные репозитории с версиями, зависимости фиксируются в requirements.yml.
+  - 'Плюс правила работы: MR, ревью, линтер и тесты ролей в CI.'
+- id: ri-b3i04
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible и Terraform: в чём разница'
+      ru: 'Ansible и Terraform: в чём разница'
+    code: null
+  expected_points:
+  - 'Terraform — создание инфраструктуры (ВМ, сети, балансировщики, DNS, managed-сервисы) через API провайдеров, декларативно и со state: знает, что создал, и считает разницу (plan).'
+  - 'Ansible — настройка того, что уже есть (пакеты, файлы, сервисы на ОС), процедурно-декларативно, без state: каждый раз проверяет фактическое состояние хоста.'
+  - Задача — provisioning — configuration management
+  - Состояние — state-файл (в S3 с блокировкой) — нет, смотрит на хост
+  - 'Удаление — убрал из кода — удалит ресурс — убрал задачу — ничего не произойдёт, нужно явно state: absent'
+  - Модель — план → применение — задачи по порядку
+  - Язык — HCL — YAML + Jinja2
+- id: ri-dc3a08
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible: чем роль отличается от плейбука и как разбить установку сложной системы на части'
+      ru: 'Ansible: чем роль отличается от плейбука и как разбить установку сложной системы на части'
+    code: null
+  expected_points:
+  - 'Плейбук отвечает на вопрос что, где и в каком порядке: какие хосты, с какими правами, какие роли и в какой последовательности.'
+  - Роль — переиспользуемый кусок как настроить компонент со стандартной структурой каталогов, ничего не знающий о конкретных хостах.
+  - роли (лучше — коллекции) в отдельных репозиториях с версиями, подключение через requirements.yml и ansible-galaxy install -r;
+  - 'контракт роли — её defaults и README: какие переменные принимает;'
+  - тесты роли — Molecule (поднимает контейнер или ВМ, прогоняет роль дважды и проверяет идемпотентность), ansible-lint в CI.
+- id: ri-q71f43636
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - exp
+  question:
+    text:
+      en: Опыт с Terraform и автоматизацией
+      ru: Опыт с Terraform и автоматизацией
+    code: null
+  expected_points:
+  - 'Ansible — основной инструмент: один репозиторий на все серверы, свои роли, запуск только из CI.'
+  - 'Terraform — базово: простые конфигурации без своих модулей.'
+  - 'Разница: Terraform создаёт ресурсы и помнит их в state, Ansible настраивает то, что уже есть.'
+  - провайдеры — плагины к API (Yandex Cloud, VK Cloud, AWS, vSphere, Kubernetes);
+  - ресурсы и data sources (читать существующее);
+  - state — что Terraform создал и с какими ID.
+  - 'plan → apply: план — разница между кодом, state и реальностью.'
+  - модули — переиспользуемые блоки с переменными и outputs; версии модулей фиксируются;
+- id: ri-q7e9e3908
+  type: knowledge
+  difficulty: 2
+  tags:
+  - iac
+  - trivia
+  question:
+    text:
+      en: 'Ansible: какая модель доставки по умолчанию — push или pull'
+      ru: 'Ansible: какая модель доставки по умолчанию — push или pull'
+    code: null
+  expected_points:
+  - Управляющая машина сама подключается по SSH к хостам, копирует туда модуль (Python-скрипт), выполняет его, забирает результат в JSON и удаляет временные файлы.
+- id: ri-q8fe80bc3
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - exp
+  question:
+    text:
+      en: Где и в каком виде вы хранили Terraform state?
+      ru: Где и в каком виде вы хранили Terraform state?
+    code: null
+  expected_points:
+  - В S3 с блокировкой, чтобы два apply не шли одновременно.
+  - в Git state нельзя из-за секретов в открытом виде и конфликтов при одновременной работе;
+  - локальный state есть только у одного человека, его легко потерять, а два инженера с разными локальными копиями сломают инфраструктуру.
+  - Backend — Блокировка — Где встречается
+  - S3 (AWS, Yandex Object Storage, MinIO) — use_lockfile = true (Terraform 1.10+) или таблица DynamoDB / YDB — Самый распространённый
+  - GitLab-managed Terraform state (HTTP backend) — Встроенная — Если основной CI — GitLab
+  - Consul — Встроенная — Если уже есть Consul
+  - PostgreSQL (pg) — Встроенная — Своя инфраструктура без S3
+- id: ri-q91ffd463
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - exp
+  question:
+    text:
+      en: Есть ли опыт написания ролей? Часто ли пользовались Ansible?
+      ru: Есть ли опыт написания ролей? Часто ли пользовались Ansible?
+    code: null
+  expected_points:
+  - 'Свои роли: common (база ОС, пользователи, sshd), k8s-prep (swap, модули ядра, sysctl), haproxy-lb (HAProxy и keepalived с VIP), db-prep (LVM и XFS под базу), monitoring-agent (node_exporter).'
+  - 'Дорабатывал готовое: Kubespray и коллекцию prometheus.prometheus.'
+  - 'Суть ответа: даже если основная работа шла на готовых ролях, показать, что знаешь, как роль устроена, и привести пример своей.'
+- id: ri-q9a83d74d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: Что такое handlers и зачем они нужны? Почему не написать задачу с рестартом и условием?
+      ru: Что такое handlers и зачем они нужны? Почему не написать задачу с рестартом и условием?
+    code: null
+  expected_points:
+  - запускаются, только если уведомившая задача вернула changed;
+  - выполняются один раз, даже если их уведомили несколько задач;
+  - выполняются в конце секции плея (pre_tasks, roles/tasks, post_tasks), а не сразу после уведомления;
+  - порядок — как записаны в handlers, а не как их уведомляли;
+  - 'meta: flush_handlers запускает накопленные handlers немедленно;'
+  - listen позволяет уведомить группу handlers одним именем;
+  - 'если плей упал раньше, handlers не выполнятся — для этого --force-handlers или force_handlers: true.'
+- id: ri-qbc4afaeb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Идемпотентность в Ansible: что это и за счёт чего'
+      ru: 'Идемпотентность в Ansible: что это и за счёт чего'
+    code: null
+  expected_points:
+  - 'apt: name=nginx state=present — пакет уже стоит, ничего не делает;'
+  - copy и template сравнивают контрольные суммы, меняют файл только при разнице;
+  - 'lineinfile, file, user, service: state=started — то же.'
+  - handlers — перезапуск сервиса только если что-то изменилось (notify), выполняются один раз в конце плея;
+  - --check --diff — что изменится, без применения;
+  - проверка идемпотентности в CI — Molecule прогоняет роль дважды и падает, если второй прогон что-то изменил.
+  - Причина — Пример — Как исправить
+  - 'command, shell, raw всегда changed — command: openssl req ... -out cert.crt — creates: /etc/ssl/cert.crt, changed_when, или модуль community.crypto.x509_certificate'
+- id: ri-qbe9161a8
+  type: knowledge
+  difficulty: 4
+  tags:
+  - iac
+  - case
+  question:
+    text:
+      en: Плейбук раскатывается на 100 виртуалок долго. Как ускорить до 10 минут?
+      ru: Плейбук раскатывается на 100 виртуалок долго. Как ускорить до 10 минут?
+    code: null
+  expected_points:
+  - 'Главное: по умолчанию forks = 5, то есть на 100 хостах Ansible идёт пачками по пять.'
+- id: ri-qff3d763e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: Как можно передавать параметры в Ansible? Чем способы отличаются, когда что использовать?
+      ru: Как можно передавать параметры в Ansible? Чем способы отличаются, когда что использовать?
+    code: null
+  expected_points:
+  - group_vars — сначала all, затем конкретные группы
+  - vars и vars_files плея
+  - переменные блока и задачи
+  - include_vars, set_fact, register
+  - extra vars (-e) — побеждают всегда
+  - defaults роли — значения по умолчанию для пользователя роли;
+  - group_vars — окружение или группа серверов;
+  - host_vars — то, что уникально для хоста;

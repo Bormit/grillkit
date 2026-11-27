@@ -1,0 +1,45 @@
+category: scripting
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-q856fac16
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - theory
+  question:
+    text:
+      en: Насколько хорошо знаешь Bash? Чем отличаются круглые, квадратные и фигурные скобки?
+      ru: Насколько хорошо знаешь Bash? Чем отличаются круглые, квадратные и фигурные скобки?
+    code: null
+  expected_points:
+  - Синтаксис — Что это
+  - '( cmd ) — подоболочка: команды в отдельном процессе, изменения переменных и cd не выходят наружу'
+  - '$( cmd ) — подстановка вывода команды: files=$(ls)'
+  - '(( expr )) — арифметика: (( i++ )), if (( a > b ))'
+  - '$(( expr )) — результат арифметики: echo $(( 2 * 3 ))'
+  - '[ expr ] — команда test, POSIX: [ -f file ], переменные обязательно в кавычках'
+  - '[[ expr ]] — расширенный тест bash: без проблем с пробелами, &&, ` —  — , шаблоны ==, регулярки =~`'
+  - '{ cmd; } — группа команд в текущей оболочке: { echo a; echo b; } > out'
+- id: ri-qf36ebf12
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - exp
+  question:
+    text:
+      en: На каком языке пишешь скрипты
+      ru: На каком языке пишешь скрипты
+    code: null
+  expected_points:
+  - Bash — для рутины и cron, это ещё с банка.
+  - Python — для скриптов посложнее.
+  - В VK писал скрипты на Python, Go и Bash.
+  - set -euo pipefail, trap для очистки, проверка кодов возврата;
+  - getopts для аргументов, функции, массивы;
+  - shellcheck в CI;
+  - 'понимание, где Bash заканчивается: если нужна сложная логика, JSON, HTTP, обработка ошибок — Python.'
+  - 'стандартная библиотека: subprocess, json, argparse, pathlib, logging, concurrent.futures;'

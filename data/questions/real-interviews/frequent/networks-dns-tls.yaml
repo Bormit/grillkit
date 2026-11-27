@@ -1,0 +1,155 @@
+category: networks-dns-tls
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3n01
+  type: knowledge
+  difficulty: 4
+  tags:
+  - net
+  - case
+  question:
+    text:
+      en: 'DNS: как получить запись, если корпоративный DNS не форвардит; почему запись не резолвится'
+      ru: 'DNS: как получить запись, если корпоративный DNS не форвардит; почему запись не резолвится'
+    code: null
+  expected_points:
+  - 'Спросить другой DNS-сервер напрямую: dig @8.8.8.8 yandex.ru или nslookup yandex.ru 8.8.8.8, если до него есть сетевой доступ.'
+  - Если внешний DNS закрыт — DNS over HTTPS через разрешённый прокси, или спросить у тех, у кого доступ есть.
+  - Это вопрос и про то, что /etc/resolv.conf можно не трогать.
+  - Отрицательный ответ (NXDOMAIN) тоже кэшируется — на время из SOA (minimum).
+  - 'Запись не там: не та зона, не тот DNS-сервер, опечатка, забыта точка в конце FQDN в файле зоны (app.example.com превратится в app.example.com.example.com.).'
+  - Зона не перезагружена или не реплицирована на вторичные серверы (не увеличен serial в SOA).
+  - 'Клиент спрашивает другой DNS: /etc/resolv.conf, search-домены, split DNS, VPN.'
+  - /etc/hosts перекрывает DNS.
+- id: ri-b3n06
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: 'Модель OSI и стек TCP/IP: уровни и протоколы'
+      ru: 'Модель OSI и стек TCP/IP: уровни и протоколы'
+    code: null
+  expected_points:
+  - 'Четыре уровня (в некоторых источниках пять, когда канальный и физический разделены):'
+  - Уровень TCP/IP — Аналог в OSI — Протоколы и примеры
+  - Канальный (сетевого доступа) — L1–L2 — Ethernet, Wi-Fi, ARP, VLAN
+  - Межсетевой — L3 — IP, ICMP
+  - Транспортный — L4 — TCP, UDP, QUIC (поверх UDP)
+  - Прикладной — L5–L7 — HTTP, DNS, TLS, SSH, SMTP
+  - L4-балансировка (IPVS, HAProxy в режиме tcp, MetalLB) видит IP и порт;
+  - 'L7-балансировка (Ingress, nginx, Envoy) видит HTTP: путь, заголовки, хост;'
+- id: ri-b3n08
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: 'TCP и UDP: разница, почему DNS по UDP; что такое SNMP'
+      ru: 'TCP и UDP: разница, почему DNS по UDP; что такое SNMP'
+    code: null
+  expected_points:
+  - Соединение — Да, трёхэтапное рукопожатие — Нет
+  - Доставка — Гарантирована, повторы, порядок — Без гарантий
+  - Контроль перегрузки — Да — Нет
+  - Заголовок — 20+ байт — 8 байт
+  - Примеры — HTTP/1.1, HTTP/2, SSH, БД — DNS, NTP, SNMP, syslog, VoIP, QUIC (HTTP/3)
+- id: ri-q1512433b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: Алгоритмы балансировки
+      ru: Алгоритмы балансировки
+    code: null
+  expected_points:
+  - 'Round Robin — запросы раздаются серверам по очереди: 1, 2, 3, 1, 2, 3.'
+  - 'Weighted Round Robin — то же, но с весами: сервер с весом 3 получает втрое больше запросов, чем сервер с весом 1.'
+  - Least Connections — запрос уходит серверу, у которого сейчас меньше всего активных соединений.
+  - Least Time (Nginx Plus) — с учётом времени ответа сервера.
+  - IP Hash / Source — сервер выбирается по хешу IP клиента, поэтому клиент всегда попадает на один и тот же сервер (sticky sessions без cookie).
+  - Consistent Hashing (например, по URI) — одинаковые запросы попадают на один сервер, а при добавлении или удалении сервера перераспределяется только часть ключей.
+  - Random with two choices — выбираются два случайных сервера, из них берётся менее загруженный.
+- id: ri-q70fdc0b4
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: 'Сертификаты: почему клиент доверяет, работал ли со своим CA'
+      ru: 'Сертификаты: почему клиент доверяет, работал ли со своим CA'
+    code: null
+  expected_points:
+  - Почему клиент доверяет сертификату.
+  - Сертификат — открытый ключ сервера + имя (SAN) + срок, подписанные центром сертификации (CA).
+  - 'Клиент проверяет цепочку: сертификат сервера подписан промежуточным CA, тот — корневым, а корневой есть в хранилище доверия клиента (ОС, браузера, Java truststore).'
+  - 'Плюс: имя в адресе совпадает с SAN, срок не истёк, сертификат не отозван (CRL/OCSP), сервер доказал владение закрытым ключом в TLS-рукопожатии.'
+- id: ri-q8f74098e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - exp
+  question:
+    text:
+      en: Ротация сертификатов, cert-manager
+      ru: Ротация сертификатов, cert-manager
+    code: null
+  expected_points:
+  - cert-manager с Issuer на Vault PKI.
+  - Он сам продлевает сертификаты заранее и обновляет Secret, а контроллер входа подхватывает новый Secret без перезапуска.
+  - Сертификаты должны продлеваться автоматически и с запасом, а истечение — ловиться мониторингом заранее.
+  - Ручная ротация раз в год гарантированно однажды забудется.
+  - 'Issuer / ClusterIssuer — откуда брать сертификаты: ACME (Let''s Encrypt, внутренний step-ca), CA-ключ в Secret, Vault/OpenBao PKI, Venafi;'
+  - 'Certificate — что выпустить: имена, срок, Secret для результата.'
+  - продлевает по умолчанию за треть срока до истечения (renewBefore), кладёт в тот же Secret;
+  - 'ACME-проверки: HTTP-01 (через ingress, нужен доступ из интернета) или DNS-01 (TXT-запись через API DNS — подходит для wildcard и закрытых сервисов).'
+- id: ri-qb2d9824e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: 'Что происходит, когда идёт запрос к сайту: резолв DNS и уровни OSI на ноде'
+      ru: 'Что происходит, когда идёт запрос к сайту: резолв DNS и уровни OSI на ноде'
+    code: null
+  expected_points:
+  - Приложение вызывает getaddrinfo (glibc).
+  - '/etc/nsswitch.conf (hosts: files dns) — порядок поиска.'
+  - /etc/hosts — если имя там, DNS не нужен.
+  - /etc/resolv.conf — nameserver, search, ndots.
+  - 'Рекурсивный резолвер (провайдера, корпоративный, 8.8.8.8): если нет в кэше — спрашивает корневые серверы → серверы зоны .ru → авторитетный сервер домена → получает A или AAAA (возможно через CNAME).'
+  - UDP:53, ответ больше лимита или флаг TC — повтор по TCP:53.
+  - 'TCP-соединение на IP:443 (или :80): ядро ищет маршрут, MAC шлюза из ARP-кэша или ARP-запросом, трёхэтапное рукопожатие.'
+  - TLS — ClientHello с SNI, сертификат, проверка цепочки, ключи.
+- id: ri-qd4b3fdda
+  type: knowledge
+  difficulty: 3
+  tags:
+  - net
+  - theory
+  question:
+    text:
+      en: 'Самоподписанный сертификат доверенного источника: как заставить клиента работать'
+      ru: 'Самоподписанный сертификат доверенного источника: как заставить клиента работать'
+    code: null
+  expected_points:
+  - 'curl для одного запроса: curl --cacert my-ca.crt https://...;'
+  - 'Java: собственное хранилище cacerts, импорт через keytool -importcert;'
+  - 'Python requests: использует пакет certifi, путь задаётся переменной REQUESTS_CA_BUNDLE;'
+  - 'Node.js: NODE_EXTRA_CA_CERTS;'
+  - 'контейнеры: сертификат нужно добавить в образ или смонтировать, системный trust store хоста в контейнер не попадает.'
+  - 'Nginx как клиент при проксировании на HTTPS-бэкенд: proxy_ssl_trusted_certificate + proxy_ssl_verify on.'

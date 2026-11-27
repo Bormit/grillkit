@@ -1,0 +1,313 @@
+category: k8s-troubleshooting
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k06
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_debug
+  - trivia
+  question:
+    text:
+      en: Логи всех подов деплоймента через kubectl
+      ru: Логи всех подов деплоймента через kubectl
+    code: null
+  expected_points:
+  - kubectl logs deploy/name покажет логи только одного пода деплоймента.
+  - Для всех — по селектору меток.
+  - -l — селектор меток (смотреть в spec.selector деплоймента);
+  - --prefix — к каждой строке имя пода и контейнера;
+  - --max-log-requests — по умолчанию 5 одновременных потоков, при большем числе подов -f упадёт с ошибкой.
+- id: ri-b3k07
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_debug
+  - trivia
+  question:
+    text:
+      en: Эфемерные контейнеры и kubectl debug
+      ru: Эфемерные контейнеры и kubectl debug
+    code: null
+  expected_points:
+  - Эфемерный контейнер — временный контейнер, который добавляется в уже работающий под для отладки.
+  - Его нельзя удалить или перезапустить, у него нет портов и проб, он не входит в спецификацию при создании пода.
+  - Нужен, когда в образе приложения нет оболочки и утилит (distroless, scratch).
+  - Stable с Kubernetes 1.25.
+  - --copy-to=orders-debug — копия пода с изменениями (другой образ, другая команда), например чтобы запустить падающий контейнер с sleep infinity;
+  - kubectl debug node/node1 -it --image=ubuntu — под на ноде с доступом к её ФС в /host.
+- id: ri-q04642c1d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: 'Нода в статусе NotReady,SchedulingDisabled: почему она unschedulable и что делать'
+      ru: 'Нода в статусе NotReady,SchedulingDisabled: почему она unschedulable и что делать'
+    code: null
+  expected_points:
+  - SchedulingDisabled — cordon.
+  - NotReady и taint unreachable — ставит node lifecycle controller, когда kubelet перестал отчитываться.
+  - kubelet каждые ~10 с обновляет Lease в kube-node-lease;
+  - нет обновлений дольше node-monitor-grace-period (~40–50 с) → Ready=Unknown, taints unreachable:NoSchedule и NoExecute;
+  - 'дефолтная toleration подов — tolerationSeconds: 300: через 5 минут поды выселяются.'
+  - В логе — Причина — Решение
+  - running with swap on is not supported — включился swap — swapoff -a, убрать из /etc/fstab
+  - 'kubelet cgroup driver "systemd" is different from ... "cgroupfs" — разные cgroup driver — SystemdCgroup = true в containerd и cgroupDriver: systemd в kubelet'
+- id: ri-q05a8401e
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: 'Ошибка «no healthy upstream» при обращении к сервису: что случилось и как исправить'
+      ru: 'Ошибка «no healthy upstream» при обращении к сервису: что случилось и как исправить'
+    code: null
+  expected_points:
+  - 'Найти точку входа по хосту или пути из запроса: kubectl get ingress,virtualservice,gateway -A | grep <имя>.'
+  - 'Найти, куда маршрут ведёт: в Ingress это backend.service, в VirtualService это route.destination.host.'
+  - 'Проверить сервис: kubectl get svc,endpointslices -n <ns>.'
+  - 'Проверить поды по селектору сервиса: kubectl get pods -n <ns> -l <selector> и kubectl describe pod, особенно Events.'
+  - Логи прокси (kubectl logs пода ingress-gateway) показывают, на какой апстрим он пытался отправить запрос.
+  - kubectl rollout history deployment/<имя> и kubectl rollout history deployment/<имя> --revision=N покажут образ каждой ревизии;
+  - 'образы в старых ReplicaSet: kubectl get rs -n <ns> -o wide;'
+  - Argo CD или Git покажут, какой тег был задеплоен последним успешно;
+- id: ri-q22d341bd
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: '503 no healthy upstream: что означает и как разбираться'
+      ru: '503 no healthy upstream: что означает и как разбираться'
+    code: null
+  expected_points:
+  - Ответ — Значение — Куда смотреть
+  - 503 no healthy upstream — endpoints пусты или все нездоровы — Service, EndpointSlice, поды
+  - 503 upstream connect error ... reset before headers — endpoints есть, соединение не устанавливается — жив ли под, порт, NetworkPolicy, mTLS
+  - 504 upstream request timeout — под не ответил вовремя — приложение, таймауты
+  - '404 с server: envoy (флаг NR) — нет маршрута — VirtualService, Gateway, HTTPRoute'
+  - VirtualService указывает на inference-server:8000, у gateway эндпоинтов нет.
+  - 'endpoints: <none>, подов нет — deploy inference-server 0/0, кто-то отскейлил.'
+  - 'После scale --replicas=1 под в Pending: 0/2 nodes: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint node.kubernetes.io/unreachable.'
+- id: ri-q279aea84
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_debug
+  - exp
+  question:
+    text:
+      en: С какими причинами падения подов в Kubernetes сталкивался сам?
+      ru: С какими причинами падения подов в Kubernetes сталкивался сам?
+    code: null
+  expected_points:
+  - Три случая из практики.
+  - 'Первый: в Vault через веб-интерфейс переименовали ключ api_key в api-key.'
+  - Старые поды жили, а вечером HPA добавил реплики, и все новые ушли в CrashLoopBackOff — в файле секрета было <no value>.
+  - Откатили версию секрета vault kv rollback.
+  - 'Второй: поды не могли запуститься на новой ноде — очистка Nexus удалила образ, который ещё работал в prod (ImagePullBackOff, manifest unknown).'
+  - Пересобрали тот же коммит.
+  - 'Третий: логи забили диск нод, дошло до DiskPressure и выселения подов.'
+  - Нужны 2–3 реальных истории по схеме симптом → как нашёл → причина → как исправил → что сделали, чтобы не повторилось.
+- id: ri-q2acabed7
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Образ собрался и запушился, а в Kubernetes не стартует. Что значит «неправильно собирается»?
+      ru: Образ собрался и запушился, а в Kubernetes не стартует. Что значит «неправильно собирается»?
+    code: null
+  expected_points:
+  - Успешная сборка проверяет только, что слои собрались.
+  - Она не проверяет, что контейнер запустится.
+  - Причины в разрыве между тем, что лежит в образе, и тем, как и где его запускают.
+  - Симптом — Причина
+  - 'exec: "app": executable file not found in $PATH (127) — Опечатка в CMD/ENTRYPOINT, бинарник не скопирован'
+  - permission denied (126) — Нет chmod +x на скрипт или бинарник
+  - no such file or directory, хотя файл есть — CRLF в shebang, или бинарник под glibc на Alpine (нет загрузчика)
+  - exec format error — Другая архитектура образа
+- id: ri-q432ca07d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: 'Под убивают по памяти: как понять, что это именно OOM'
+      ru: 'Под убивают по памяти: как понять, что это именно OOM'
+    code: null
+  expected_points:
+  - OOMKilled и exit code 137 (128 + 9, SIGKILL) — контейнер превысил свой memory limit, ядро убило процесс внутри cgroup;
+  - exit code 137 без OOMKilled — SIGKILL по другой причине (не прошла liveness и не уложился в terminationGracePeriodSeconds, ручной kill);
+  - 'Evicted в статусе пода — kubelet выселил под из-за нехватки памяти на ноде (MemoryPressure), это другое: лимит пода мог быть и не превышен.'
+  - container_memory_working_set_bytes против kube_pod_container_resource_limits{resource="memory"} — по нему решает kubelet;
+  - kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}, рост kube_pod_container_status_restarts_total.
+  - Утечка или реальная потребность?
+  - 'Java: heap — не вся память.'
+  - Поднять лимит по данным, не на глаз; request = limit для памяти.
+- id: ri-q4fca7e7e
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Под в CrashLoopBackOff, логов нет, exit code 127, вчера всё работало. Как разбираться?
+      ru: Под в CrashLoopBackOff, логов нет, exit code 127, вчера всё работало. Как разбираться?
+    code: null
+  expected_points:
+  - Код — Значение
+  - '0 — Процесс завершился штатно, но при restartPolicy: Always его всё равно перезапустят. Типично, когда в контейнере нет процесса на переднем плане'
+  - 1 — Ошибка приложения
+  - 126 — Файл найден, но не исполняемый (права)
+  - 127 — Команда не найдена. Обычно его возвращает шелл
+  - 128, StartError — Рантайм не смог запустить entrypoint
+  - '137 — SIGKILL (128 + 9): OOM или убийство после неудачной liveness-пробы'
+  - 139 — Segmentation fault
+- id: ri-q83a03cfe
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_debug
+  - exp
+  question:
+    text:
+      en: 'Под не запускается или в CrashLoopBackOff: порядок разбора'
+      ru: 'Под не запускается или в CrashLoopBackOff: порядок разбора'
+    code: null
+  expected_points:
+  - 'Порядок: kubectl describe pod (Last State, Exit Code, события) → kubectl logs --previous → дальше по коду выхода.'
+  - 'Пример из практики: после правки секрета в Vault новые поды ушли в CrashLoopBackOff.'
+  - В логах — api_key is empty, в /vault/secrets/config вместо значения <no value>, а init-контейнер vault-agent-init при этом зелёный. vault kv metadata get показал новую версию час назад — кто-то переименовал ключ через веб-интерфейс.
+  - Откатили vault kv rollback, удалили упавшие поды.
+  - Статус — Что значит — Куда смотреть
+  - 'Pending — не назначен на ноду — Events: FailedScheduling — ресурсы, taints, affinity, PVC не привязан, лимит 110 подов'
+  - ContainerCreating (долго) — проблема до старта — тома (FailedMount), CNI, секрет или ConfigMap не найден
+  - ImagePullBackOff / ErrImagePull — не скачивается образ — имя и тег, доступ к реестру, imagePullSecrets, лимиты Docker Hub
+- id: ri-qa26ff5df
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Из пода не резолвится yandex.ru. Куда смотреть? Что если с ноды всё работает, а из пода нет?
+      ru: Из пода не резолвится yandex.ru. Куда смотреть? Что если с ноды всё работает, а из пода нет?
+    code: null
+  expected_points:
+  - nameserver — куда под шлёт запросы.
+  - search — домены, которые подставляются к коротким именам;
+  - ndots:5 — имя, в котором меньше пяти точек, сначала пробуется со всеми search-доменами.
+  - 'ещё проверить dnsPolicy пода: ClusterFirst, Default или None.'
+  - 'NAT для исходящего трафика подов: в Calico поле natOutgoing: true в IPPool;'
+  - NetworkPolicy с default deny на egress — нужно явно разрешить DNS (UDP и TCP 53) и исходящий трафик;
+  - 'MTU: на IPIP или VXLAN большие пакеты могут теряться, ответы DNS по TCP или крупные HTTPS-ответы не доходят;'
+  - маршруты и правила iptables на ноде.
+- id: ri-qcc027fe3
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Где настраивается роутинг в ingress-nginx
+      ru: Где настраивается роутинг в ingress-nginx
+    code: null
+  expected_points:
+  - 'В ресурсе Ingress: rules → host → http.paths → backend.service.'
+  - В Istio то же делает VirtualService, в Gateway API — HTTPRoute.
+- id: ri-qcd04fd4d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: 'Под убили и он перезапустился, логи посмотреть не успел: что делать?'
+      ru: 'Под убили и он перезапустился, логи посмотреть не успел: что делать?'
+    code: null
+  expected_points:
+  - Логи предыдущего экземпляра контейнера kubelet хранит до следующего перезапуска.
+  - После удаления пода они пропадают.
+  - События живут около часа.
+  - Поэтому для разбора постфактум нужна централизованная система логов и метрики.
+  - Срок хранения событий задаёт флаг apiserver --event-ttl, по умолчанию 1 час.
+  - Логи контейнеров на ноде лежат в /var/log/pods/<namespace>_<под>_<uid>/<контейнер>/, ротируются kubelet (containerLogMaxSize, containerLogMaxFiles).
+  - Для Java полезно включить -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps с томом, чтобы дамп пережил рестарт.
+- id: ri-qcebd0baf
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_debug
+  - exp
+  question:
+    text:
+      en: Под не стартовал из-за ошибки в Dockerfile. Что конкретно было не так в твоём случае?
+      ru: Под не стартовал из-за ошибки в Dockerfile. Что конкретно было не так в твоём случае?
+    code: null
+  expected_points:
+  - Была shell-форма CMD gunicorn ....
+  - В этом случае PID 1 — это sh, он не передаёт SIGTERM приложению.
+  - Под ждал 30 секунд и умирал по SIGKILL, выкатка тянулась минутами, запросы обрывались.
+  - Перешли на exec-форму CMD ["gunicorn", ...] и --graceful-timeout 25, меньше terminationGracePeriodSeconds.
+  - 'Если упомянул случай из практики, будь готов рассказать его конкретно: ответ неправильно указали CMD, не помню что хуже, чем не упоминать.'
+  - Ниже типовые ошибки с CMD/ENTRYPOINT.
+  - Как запускается — Напрямую, приложение — PID 1 — Через /bin/sh -c, PID 1 — оболочка
+  - Нужна оболочка в образе — Нет — Да (не работает в distroless и scratch)
+- id: ri-qda785b69
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Вчера был релиз, под не стартует, а Dockerfile не меняли. Какие могут быть причины?
+      ru: Вчера был релиз, под не стартует, а Dockerfile не меняли. Какие могут быть причины?
+    code: null
+  expected_points:
+  - 'Раз Dockerfile не меняли, но был релиз, искать нужно в том, что поменялось вместе с релизом: код, конфигурация, зависимости, параметры деплоя.'
+  - Интервьюер хочет услышать системный перебор, а не напутали в Dockerfile.
+  - Категория — Типичные причины — Как увидеть
+  - Код — Исключение на старте, миграция БД, несовместимость схемы — logs --previous, Exit Code 1
+  - Конфигурация — Нет env, ключа в ConfigMap, неверный формат конфига — Логи (property X not found), describe
+  - Секреты — Нет секрета, нет прав у роли Vault, init-контейнер vault-agent не стартует — Статус init-контейнеров, логи vault-agent-init
+  - Зависимости — БД, Kafka, другой сервис недоступны (сеть, DNS, NetworkPolicy, креды) — Логи (connection refused, timeout), проверка из netshoot
+  - 'Ресурсы — Уменьшили лимит памяти или приложение стало есть больше — Reason: OOMKilled, Exit 137'
+- id: ri-qdf23751f
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_debug
+  - theory
+  question:
+    text:
+      en: 'Под убил OOM killer: что искать в логах и в каких именно логах?'
+      ru: 'Под убил OOM killer: что искать в логах и в каких именно логах?'
+    code: null
+  expected_points:
+  - 'Ответ в логах пода будет написано, что его убил OOM killer неверен: процесс получает SIGKILL, его нельзя перехватить, и приложение ничего не успевает записать.'
+  - Логи приложения показывают только то, что было до смерти.
+  - Факт и причину смерти фиксируют kubelet и ядро.
+  - Источник — Что там — Команда
+  - Логи приложения (предыдущий экземпляр) — Что происходило до смерти; записи об OOM нет — kubectl logs --previous
+  - Статус контейнера — Reason OOMKilled, Exit 137, время — kubectl describe pod
+  - События — Рестарты, BackOff, Evicted, пробы — kubectl get events
+  - Журнал ядра на ноде — Какой процесс убит, сколько памяти занимал — dmesg -T, journalctl -k

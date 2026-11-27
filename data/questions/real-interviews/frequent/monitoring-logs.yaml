@@ -1,0 +1,141 @@
+category: monitoring-logs
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3mon01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - theory
+  question:
+    text:
+      en: SLI, SLO, SLA и error budget
+      ru: SLI, SLO, SLA и error budget
+    code: null
+  expected_points:
+  - '- SLI (indicator) — измеряемый показатель качества с точки зрения пользователя: доля успешных запросов, доля запросов быстрее 300 мс. - SLO (objective) — внутренняя цель по SLI на период: 99,9% запросов успешны за 30 дней. - SLA (agreement) — договор с клиентом с последствиями (компенсации) при нарушении.'
+  - Обычно мягче SLO, чтобы был запас. - Error budget — 100% − SLO.
+  - При 99,9% за 30 дней это около 43 минут недоступности.
+  - Пока бюджет есть — можно выкатывать быстрее; кончился — заморозка фич, работа над надёжностью.
+  - 'SLI (indicator) — измеряемый показатель качества с точки зрения пользователя: доля успешных запросов, доля запросов быстрее 300 мс.'
+  - 'SLO (objective) — внутренняя цель по SLI на период: 99,9% запросов успешны за 30 дней.'
+  - SLA (agreement) — договор с клиентом с последствиями (компенсации) при нарушении.
+  - Error budget — 100% − SLO.
+- id: ri-q02bed5e3
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - exp
+  question:
+    text:
+      en: Кто и как рисовал дашборды в Grafana
+      ru: Кто и как рисовал дашборды в Grafana
+    code: null
+  expected_points:
+  - Общие дашборды — мы.
+  - 'Дашборд сервиса один на все сервисы, сервис выбирается переменной: сверху доступность, p95 и заказы, ниже RED по ручкам, зависимости, рантайм и контейнер.'
+  - Дашборды лежат в git и раскатываются вместе со стеком, правка в интерфейсе не сохранится.
+  - Разработчики предлагают свои графики через MR.
+  - 'дашборды хранятся в Git в виде JSON (или генерируются: Grafonnet/Jsonnet, Grafana Foundation SDK, Terraform-провайдер Grafana);'
+  - 'доставка — provisioning: в kube-prometheus-stack ConfigMap с меткой grafana_dashboard: "1", sidecar Grafana подхватывает автоматически; или Grafana Operator с CRD GrafanaDashboard;'
+  - изменения через MR и ревью, одинаковые дашборды на всех окружениях;
+  - готовые дашборды — с grafana.com (Node Exporter Full, kube-state-metrics, ingress-nginx) как основа.
+- id: ri-q2ba45d26
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - exp
+  question:
+    text:
+      en: Как устроен сбор логов
+      ru: Как устроен сбор логов
+    code: null
+  expected_points:
+  - Приложения пишут JSON в stdout, одна строка — одно событие, в каждой записи trace_id.
+  - Fluent Bit на каждой ноде и на серверах отправляет логи в Kafka — это буфер на 72 часа.
+  - 'Logstash читает Kafka, маскирует персональные данные и кладёт в Elasticsearch, где логи хранятся по сроку: приложения 14 дней, инфраструктура 30, аудит 90.'
+  - Смотрим в Kibana.
+  - Если Elasticsearch ляжет, логи дождутся в Kafka.
+  - Роль — Варианты
+  - Агент на ноде — Fluent Bit (лёгкий), Vector, Promtail или Grafana Alloy (для Loki), Filebeat, OpenTelemetry Collector
+  - Буфер (при большом потоке) — Kafka
+- id: ri-q4d8c3a49
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - exp
+  question:
+    text:
+      en: 'Как настраивал мониторинг: что собирать, как алертить'
+      ru: 'Как настраивал мониторинг: что собирать, как алертить'
+    code: null
+  expected_points:
+  - kube-prometheus-stack через ArgoCD в каждый кластер.
+  - 'Собираем три группы: кубер (из коробки), приложения — /metrics, подключение одним флагом в общем чарте через ServiceMonitor, и инфраструктуру вне кубера — экспортеры ставит Ansible.'
+  - Prometheus хранит 15 дней, две копии.
+  - 'Алерты через Alertmanager в Telegram: critical из prod — в отдельный канал.'
+  - Будим по симптомам — бюджет ошибок SLO 99,9% и падение заказов, а не по CPU 80%.
+  - После каждого инцидента добавляем алерт.
+  - Метод — Для чего — Метрики
+  - USE — ресурсы — утилизация, насыщение, ошибки
+- id: ri-qcbf77bde
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - exp
+  question:
+    text:
+      en: Почему VictoriaMetrics?
+      ru: Почему VictoriaMetrics?
+    code: null
+  expected_points:
+  - 'У нас долгого хранения не было: Prometheus хранит 15 дней, этого хватает для разбора инцидентов.'
+  - Для отчётов за месяц и больше понадобились бы Thanos или VictoriaMetrics.
+  - 'одна нода: нет репликации и горизонтального масштабирования, потеря диска — потеря истории;'
+  - долгое хранение на одном Prometheus дорого по памяти и диску, запросы за месяцы тормозят;
+  - несколько Prometheus (по кластерам) — нужен общий источник для запросов по всем.
+- id: ri-qf689bf62
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - theory
+  question:
+    text:
+      en: Как метрики из Kubernetes попадают в Prometheus, ServiceMonitor
+      ru: Как метрики из Kubernetes попадают в Prometheus, ServiceMonitor
+    code: null
+  expected_points:
+  - Приложение отдаёт /metrics в формате Prometheus (клиентская библиотека или экспортер рядом).
+  - Prometheus находит цели через Kubernetes service discovery.
+  - Prometheus или vmagent сам опрашивает цели (pull), хранит в TSDB или пишет через remote_write в VictoriaMetrics, Thanos, Mimir.
+  - Grafana подключает Prometheus как data source и строит графики по PromQL.
+  - 'ServiceMonitor есть, а метрик нет: нет метки, по которой Prometheus выбирает ServiceMonitor-ы (serviceMonitorSelector), не тот namespace, имя порта в endpoints не совпадает с именем порта в Service;'
+  - 'путают node-exporter и metrics-server: metrics-server — только текущее потребление для kubectl top и HPA, не для истории;'
+  - приложение не отдаёт свои метрики — в мониторинге только ресурсы контейнера.
+- id: ri-qf6afcd48
+  type: knowledge
+  difficulty: 3
+  tags:
+  - mon
+  - theory
+  question:
+    text:
+      en: 'Какие метрики смотреть: балансер → фронт → бэк → БД'
+      ru: 'Какие метрики смотреть: балансер → фронт → бэк → БД'
+    code: null
+  expected_points:
+  - 'для сервисов (балансер, фронт, бэк) — RED: Rate, Errors, Duration;'
+  - 'для ресурсов (CPU, память, диски, пулы соединений) — USE: Utilization, Saturation, Errors;'
+  - 'алертить по симптомам (то, что видит пользователь: ошибки и задержки на входе), а метрики причин держать на дашбордах для диагностики.'
+  - входящие RPS, активные и новые соединения, трафик in/out;
+  - коды ответов 4xx/5xx и время ответа бэкендов;
+  - 'количество живых бэкендов в пуле (health checks): если из 6 живы 2, пользователи пока ничего не заметили, но запас кончился;'
+  - ошибки TLS-рукопожатий, отброшенные соединения;
+  - CPU, память и таблица соединений самого устройства.

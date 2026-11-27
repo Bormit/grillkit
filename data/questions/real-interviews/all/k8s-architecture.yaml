@@ -1,0 +1,613 @@
+category: k8s-architecture
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k05
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: Отказоустойчивость Kubernetes и георезервирование
+      ru: Отказоустойчивость Kubernetes и георезервирование
+    code: null
+  expected_points:
+  - 'Внутри одного ЦОД: три мастера (кворум etcd), несколько воркеров, распределение реплик по нодам и стойкам, балансировщик перед apiserver.'
+  - 'Растягивать один кластер между удалёнными ЦОД плохо: etcd чувствителен к задержке (каждая запись ждёт подтверждения большинства), и обрыв связи между площадками ломает кворум.'
+  - Правильно — отдельный кластер на каждую площадку и распределение трафика между ними.
+  - 3 или 5 control-plane нод, etcd на быстрых дисках, apiserver за VIP или балансировщиком;
+  - реплики ≥ 2, topologySpreadConstraints или anti-affinity по нодам и зонам;
+  - PodDisruptionBudget, чтобы обслуживание не убило все реплики разом;
+  - бэкапы etcd и манифестов (Velero).
+  - одинаковые кластеры в каждом ЦОД, деплой через GitOps (Argo CD с ApplicationSet на все кластеры) — конфигурация одна;
+- id: ri-cr2k01
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_arch
+  - trivia
+  question:
+    text:
+      en: 'Шедулер выключен: в каком статусе под и как назначить его на ноду вручную'
+      ru: 'Шедулер выключен: в каком статусе под и как назначить его на ноду вручную'
+    code: null
+  expected_points:
+  - spec.nodeName при создании пода — kubelet этой ноды сразу его запустит, шедулер не участвует.
+  - 'Объект Binding — то, что делает сам шедулер: POST в подресурс binding пода.'
+  - Static pod — положить манифест в /etc/kubernetes/manifests на нужной ноде.
+- id: ri-cr2k02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Static pods: что это и зачем'
+      ru: 'Static pods: что это и зачем'
+    code: null
+  expected_points:
+  - Static pod — под, которым управляет kubelet конкретной ноды, а не apiserver и контроллеры. kubelet следит за каталогом staticPodPath (обычно /etc/kubernetes/manifests, задаётся в /var/lib/kubelet/config.yaml) и запускает под из каждого YAML-файла там.
+  - Удалить файл — под остановится.
+  - Изменить — пересоздастся.
+  - 'в apiserver появляется mirror pod — отражение только для чтения (имя с суффиксом ноды: kube-apiserver-master-1). kubectl delete его не удалит, kubelet создаст заново;'
+  - не может использовать ConfigMap, Secret, ServiceAccount через API — только hostPath и файлы на ноде;
+  - 'нет контроллера: не масштабируется, не переезжает на другую ноду.'
+- id: ri-q0e081627
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: Что будет, если упадут все API server
+      ru: Что будет, если упадут все API server
+    code: null
+  expected_points:
+  - запущенные поды;
+  - перезапуск упавших контейнеров kubelet'ом;
+  - liveness- и readiness-пробы (их выполняет kubelet локально);
+  - трафик между подами и через сервисы (правила уже на нодах);
+  - DNS из кэша CoreDNS;
+  - kubectl и любое управление;
+  - 'scheduler, контроллеры, операторы: нет новых подов, нет восстановления реплик, нет HPA;'
+  - обнаружение упавших нод;
+- id: ri-q1f069d7b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Инфраструктура была в облаке или на железе? Кто готовил серверы?
+      ru: Инфраструктура была в облаке или на железе? Кто готовил серверы?
+    code: null
+  expected_points:
+  - 'Нагрузка и данные — на железе: воркеры Kubernetes, PostgreSQL, Ceph.'
+  - 'Служебные машины — виртуалки на VMware: мастера, балансировщики, Vault, Keycloak, GitLab, Nexus.'
+  - 'Серверы и ВМ выдают админы по заявке, дальше всё настраиваем мы: Ansible и Kubespray.'
+  - 'Суть ответа: честно назвать, где заканчивалась твоя зона.'
+  - Это проверяется следующим же вопросом.
+- id: ri-q23c3090c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Как обновить Kubernetes на новую версию, что ломалось
+      ru: Как обновить Kubernetes на новую версию, что ломалось
+    code: null
+  expected_points:
+  - Через Kubespray, плейбук upgrade-cluster.yml, строго по одной минорной версии.
+  - Ноды обновляются по одной, поды с них выводятся заранее.
+  - 'Порядок окружений: test → stage → prod.'
+  - PodDisruptionBudget в общем чарте не даёт вывести сразу все копии сервиса.
+  - 'только на одну минорную версию за раз: 1.29 → 1.30 → 1.31;'
+  - 'version skew: первым обновляется kube-apiserver; kubelet может отставать от apiserver (на три минорные версии с 1.28, раньше на две), но не опережать;'
+  - 'порядок: etcd (если меняется) → control plane по одному → воркеры группами → аддоны;'
+  - сначала тестовый кластер, потом прод.
+- id: ri-q29065a46
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Кворум etcd: что это, сколько нод и почему'
+      ru: 'Кворум etcd: что это, сколько нод и почему'
+    code: null
+  expected_points:
+  - Членов etcd — Кворум — Переживёт отказ
+  - 1 — 1 — 0
+  - 2 — 2 — 0
+  - 3 — 2 — 1
+  - 4 — 3 — 1
+  - 5 — 3 — 2
+  - 6 — 4 — 2
+  - 7 — 4 — 3
+- id: ri-q29b2b03c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Почему containerd, а не Docker?
+      ru: Почему containerd, а не Docker?
+    code: null
+  expected_points:
+  - Docker Engine как runtime исключён из Kubernetes с версии 1.24 — компонент-прослойку dockershim, через которую kubelet с ним общался, удалили из ядра.
+  - Docker не реализует CRI напрямую, ему нужен был переходник, который Kubernetes больше не поддерживает.
+- id: ri-q2df8d343
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Что делает `kubeadm init`?
+      ru: Что делает `kubeadm init`?
+    code: null
+  expected_points:
+  - preflight — swap, модули ядра, sysctl, свободные порты.
+  - certs — CA и сертификаты в /etc/kubernetes/pki.
+  - kubeconfig — admin.conf, super-admin.conf (с 1.29), kubelet.conf, controller-manager.conf, scheduler.conf.
+  - kubelet-start — пишет /var/lib/kubelet/config.yaml и запускает kubelet.
+  - control-plane и etcd — static pod манифесты в /etc/kubernetes/manifests, kubelet их поднимает.
+  - upload-config, upload-certs, mark-control-plane, bootstrap-token, kubelet-finalize.
+  - addons — CoreDNS и kube-proxy.
+- id: ri-q3cbd8c27
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Раскрой подробнее, что делает kube-controller-manager
+      ru: Раскрой подробнее, что делает kube-controller-manager
+    code: null
+  expected_points:
+  - 'Это не один контроллер, а десятки в одном бинарнике: Node Controller, ReplicaSet Controller, Deployment Controller, Job Controller, EndpointSlice Controller, ServiceAccount Controller и другие.'
+- id: ri-q47fea5f1
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Deployment, ReplicaSet и DaemonSet — независимые сущности или связаны друг с другом?
+      ru: Deployment, ReplicaSet и DaemonSet — независимые сущности или связаны друг с другом?
+    code: null
+  expected_points:
+  - Да, полностью независимые контроллеры с разными задачами.
+  - ReplicaSet связан с Deployment (Deployment им управляет), а DaemonSet ни к тому, ни к другому отношения не имеет — это отдельный тип объекта со своим контроллером.
+- id: ri-q49c51e17
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Из каких компонентов состоит кластер, кто что делает
+      ru: Из каких компонентов состоит кластер, кто что делает
+    code: null
+  expected_points:
+  - 'kube-apiserver — единственная точка входа и единственный, кто пишет в etcd: аутентификация, авторизация, admission, валидация, watch для остальных;'
+  - etcd — хранилище всего состояния кластера, ключ-значение с Raft-консенсусом;
+  - kube-scheduler — выбирает ноду для подов без nodeName;
+  - kube-controller-manager — контроллеры (Deployment, ReplicaSet, Node, EndpointSlice, Job, ServiceAccount…), приводят состояние к желаемому;
+  - 'cloud-controller-manager — только в облаке: балансировщики, маршруты, ноды через API облака.'
+  - kubelet — запускает поды через CRI, монтирует тома через CSI, вызывает CNI, выполняет пробы, отчитывается о статусе;
+  - container runtime — containerd или CRI-O (Docker через dockershim убран в 1.24);
+  - kube-proxy — правила iptables или IPVS для Service.
+- id: ri-q50b7526e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Чем и как разворачивал кластер с нуля
+      ru: Чем и как разворачивал кластер с нуля
+    code: null
+  expected_points:
+  - 'Ansible готовит серверы: отключает swap, грузит модули ядра overlay и br_netfilter, ставит sysctl.'
+  - 'Дальше Kubespray: в inventory мастера, воркеры и etcd, в переменных — Calico, kube-proxy в режиме IPVS и адрес API на VIP HAProxy.'
+  - 'Запускаем cluster.yml, проверяем: ноды Ready, тестовый под стартует, DNS работает.'
+  - Потом ставим ArgoCD, и всё остальное ставится уже через git.
+  - 'Kubernetes the Hard Way — всё руками: PKI, kubeconfig-и, etcd, systemd-юниты.'
+  - 'kubeadm — база: init и join, сам генерирует PKI и static pods control plane.'
+  - Kubespray — Ansible поверх kubeadm, HA из коробки.
+  - RKE2, k3s, k0s — дистрибутивы одним бинарником;
+- id: ri-q5c0621f6
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Что такое CRD и зачем
+      ru: Что такое CRD и зачем
+    code: null
+  expected_points:
+  - ServiceMonitor, PrometheusRule — Prometheus Operator;
+  - Certificate, ClusterIssuer — cert-manager;
+  - Application — Argo CD;
+  - Kafka, KafkaTopic — Strimzi; postgresql — Zalando, Cluster — CloudNativePG;
+  - IPAddressPool — MetalLB; ExternalSecret — ESO.
+  - версии и conversion webhook при смене схемы;
+  - удаление CRD удаляет все объекты этого типа — осторожно;
+  - Helm ставит CRD из каталога crds/ и не обновляет их при upgrade — обновляют отдельно;
+- id: ri-q5c7e5deb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'etcd: зачем делать кластер из 7 нод'
+      ru: 'etcd: зачем делать кластер из 7 нод'
+    code: null
+  expected_points:
+  - 'Семь — следующая работающая ступень: кворум 4, выдерживает 3 отказа.'
+  - 'Логика та же, что при переходе 3 → 5: каждое следующее нечётное число добавляет ровно один переживаемый отказ.'
+- id: ri-q8c58571b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Что такое Kubernetes, какие проблемы призван решать?
+      ru: Что такое Kubernetes, какие проблемы призван решать?
+    code: null
+  expected_points:
+  - Оркестратор контейнеров.
+  - 'Решает задачи, которые возникают, когда контейнеров и микросервисов становится много: автоматический деплой и откат, самовосстановление упавших контейнеров, горизонтальное масштабирование, service discovery и балансировка между экземплярами, декларативное управление состоянием (описываешь желаемое — система приводит реальность к нему сама).'
+- id: ri-q91e2f8bc
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Какой container runtime выберешь?
+      ru: Какой container runtime выберешь?
+    code: null
+  expected_points:
+  - containerd (или CRI-O).
+  - 'CRI (Container Runtime Interface) — контракт между kubelet и рантаймом: kubelet говорит "запусти контейнер с таким образом", не зная реализации.'
+- id: ri-q938ebf7e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'etcd: почему берут 3 или 5 нод'
+      ru: 'etcd: почему берут 3 или 5 нод'
+    code: null
+  expected_points:
+  - Минимум для отказоустойчивого прода — 3.
+  - 5 — для крупных/критичных инсталляций, ценой более высокой latency на запись (каждая запись подтверждается большинством, больше узлов — больше round-trip'ов).
+  - '1 нода — только для dev: упала, и кластер неуправляем.'
+- id: ri-q93ba826b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Почему может случиться split-brain в кластере, который до этого спокойно работал?
+      ru: Почему может случиться split-brain в кластере, который до этого спокойно работал?
+    code: null
+  expected_points:
+  - сторона A и B (2 из 3) имеет кворум и продолжает работать;
+  - 'C остался в меньшинстве: он не может выбрать себя лидером и не может подтверждать записи.'
+  - когда сеть восстановится, C догонит лидера и примет его данные.
+  - 'проблемы сети между мастерами: потеря пакетов, перегрузка канала, изменения на сетевом оборудовании, файрвол;'
+  - 'медленные диски: лидер не успевает отвечать, followers устраивают выборы.'
+  - 'ресурсы виртуалок: CPU steal, шумные соседи, паузы VM при живой миграции или снапшоте;'
+  - 'рассинхрон времени (NTP): сам Raft от часов не зависит, но проверка TLS-сертификатов зависит, и при сильном расхождении члены перестают доверять друг другу;'
+  - истёкшие peer-сертификаты etcd;
+- id: ri-q9bcbd943
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'etcd: почему 3 ноды, а не 2'
+      ru: 'etcd: почему 3 ноды, а не 2'
+    code: null
+  expected_points:
+  - При N=2 кворум равен 2 — то есть для любой записи нужны оба узла.
+  - 'Отказ любого одного узла полностью останавливает кластер: оставшийся не может ни принять запись, ни избрать лидера, потому что для избрания в Raft тоже нужно большинство.'
+  - 'Получается схема, которая менее надёжна, чем один узел, при двойной цене: два узла отказывают чаще, чем один, а переживают они ровно 0 отказов.'
+- id: ri-qa9b41d80
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Ты зашёл на воркер, `kubectl get pods` пишет «доступа нет». Как восстановить доступ?
+      ru: Ты зашёл на воркер, `kubectl get pods` пишет «доступа нет». Как восстановить доступ?
+    code: null
+  expected_points:
+  - 'На воркере kubeconfig обычно нет совсем: у нас люди ходят в кластер со своих ноутбуков через kubelogin и Keycloak.'
+  - Если Keycloak недоступен, есть аварийный доступ — admin.conf от Kubespray лежит в Vault, каждое чтение пишется в аудит.
+  - После использования — разбор, зачем понадобился.
+  - Ошибка — Что значит — Что делать
+  - 'x509: certificate has expired — Истёк сертификат в kubeconfig или у apiserver — Продлить сертификаты на мастерах, раздать новый kubeconfig'
+  - Unauthorized (401) — apiserver не принял учётные данные — Проверить срок сертификата или токена в kubeconfig
+  - 'Forbidden (403) — Учётные данные приняты, но не хватает прав RBAC — Проверить роли: kubectl auth can-i get pods'
+  - connection refused / таймаут — apiserver недоступен — Идти на мастер и смотреть, почему не работает apiserver
+- id: ri-qabec31c5
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Насколько стабильно работает etcd? Какие у него бывают проблемы и почему?
+      ru: Насколько стабильно работает etcd? Какие у него бывают проблемы и почему?
+    code: null
+  expected_points:
+  - Членов — Кворум — Переживёт падение
+  - 1 — 1 — 0
+  - 3 — 2 — 1
+  - 4 — 3 — 1
+  - 5 — 3 — 2
+  - Медленные диски — главная причина проблем.
+  - 'Сеть между членами: задержки и потери пакетов приводят к тем же лишним выборам.'
+  - Закончилась квота базы.
+- id: ri-qb15770ee
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: 'Обслуживание воркера: обновить ОС и перезагрузить'
+      ru: 'Обслуживание воркера: обновить ОС и перезагрузить'
+    code: null
+  expected_points:
+  - cordon — нода SchedulingDisabled, текущие поды работают;
+  - drain — cordon + выселение подов через Eviction API с учётом PodDisruptionBudget;
+  - DaemonSet-поды не выселяются (--ignore-daemonsets), emptyDir теряется (--delete-emptydir-data);
+  - поды без контроллера drain не выселит без --force — и они не пересоздадутся.
+  - реплик ≥ 2 и они на разных нодах (topologySpreadConstraints или anti-affinity);
+  - PDB — drain выселяет по одному и ждёт, пока замена станет Ready;
+  - 'корректный shutdown: обработка SIGTERM, preStop: sleep 5–10, чтобы под выпал из endpoints раньше остановки;'
+  - readiness-пробы на новых подах.
+- id: ri-qbb47b7b0
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Как обновить сертификаты кластера: все мастера сразу или по очереди'
+      ru: 'Как обновить сертификаты кластера: все мастера сразу или по очереди'
+    code: null
+  expected_points:
+  - 'Порядок — по одному мастеру, как любое обслуживание control plane: на мастере продлить сертификаты, перезапустить его компоненты, убедиться, что всё поднялось, и только потом следующий.'
+  - Так apiserver и кворум etcd всё время доступны.
+- id: ri-qbcaa48ac
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Почему число нод etcd (control plane) должно быть нечётным?
+      ru: Почему число нод etcd (control plane) должно быть нечётным?
+    code: null
+  expected_points:
+  - Узлов — Кворум — Можно потерять
+  - 3 — 2 — 1
+  - 4 — 3 — 1
+  - 5 — 3 — 2
+  - 6 — 4 — 2
+  - 7 — 4 — 3
+- id: ri-qc0bee567
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_arch
+  - trivia
+  question:
+    text:
+      en: Расшифруй шутку "зачем containerd, если есть Docker"
+      ru: Расшифруй шутку "зачем containerd, если есть Docker"
+    code: null
+  expected_points:
+  - Суть шутки в том, что вопрос поставлен наоборот.
+  - Docker не является альтернативой containerd — containerd работает внутри Docker.
+  - Когда делаешь docker run, Docker Engine в конечном счёте передаёт запуск контейнера containerd.
+  - Поэтому "зачем containerd, если есть Docker" звучит примерно как "зачем двигатель, если есть машина".
+  - Kubernetes просто обращается к containerd напрямую, минуя обвязку Docker, которая ему не нужна.
+- id: ri-qd293a7d6
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Сторонние инструменты для работы с Kubernetes: k9s, Lens и другие'
+      ru: 'Сторонние инструменты для работы с Kubernetes: k9s, Lens и другие'
+    code: null
+  expected_points:
+  - k9s — терминальный UI, на практике самый популярный у инженеров;
+  - Lens / OpenLens / Headlamp — десктопные GUI;
+  - Kubernetes Dashboard — веб-интерфейс;
+  - stern — логи с нескольких подов сразу;
+  - kubectx / kubens — быстрое переключение контекстов и namespace.
+- id: ri-qd7453665
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: 'etcd: почему не 6 нод, если можно 7'
+      ru: 'etcd: почему не 6 нод, если можно 7'
+    code: null
+  expected_points:
+  - 'По той же логике, что и 4 против 3: 6 узлов имеют кворум 4 и терпят 2 отказа — ровно столько же, сколько 5 узлов с кворумом 3.'
+  - Шестой узел не добавляет отказоустойчивости, только стоимость и latency.
+  - Чтобы выдержать 3 отказа, нужно именно 7.
+- id: ri-qd8b25dfc
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: 'Чем ты занимался с Kubernetes: разворачивал, администрировал, сопровождал?'
+      ru: 'Чем ты занимался с Kubernetes: разворачивал, администрировал, сопровождал?'
+    code: null
+  expected_points:
+  - В VK помогал разворачивать и администрировать кластеры на bare-metal.
+  - В Самокате кластеры разворачиваем сами через Kubespray, обновляем, поддерживаем.
+  - Моя часть — CI/CD и деплой своих сервисов, cert-manager, LimitRange и ResourceQuota, секреты через Vault, мониторинг и разбор инцидентов.
+  - Развернул кластер с нуля через Kubespray, когда к Самокату присоединяли Мегамаркет и Сберлогистику.
+  - 'Дальше сопровождение: обновления версий — последнее до 1.32, — добавление нод, поддержка аддонов: ingress-контроллер, cert-manager, Argo CD, оператор Vault, Prometheus Operator.'
+  - 'Ежедневно — разбор проблем с подами и настройка ресурсов вместе с разработчиками. [Если было: продление сертификатов, бэкапы etcd, RBAC для команд.]'
+  - развёртывание кластера с нуля (Kubespray, kubeadm);
+  - обновление версий Kubernetes и аддонов;
+- id: ri-qdeb877b2
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: 'Кластер Kubernetes разворачивал по готовой заготовке? Как была организована работа: кто готовит базовую конфигурацию, кто раскатывает?'
+      ru: 'Кластер Kubernetes разворачивал по готовой заготовке? Как была организована работа: кто готовит базовую конфигурацию, кто раскатывает?'
+    code: null
+  expected_points:
+  - 'Базовая конфигурация общая: Kubespray, наш набор переменных (Calico, IPVS, адрес API на VIP, OIDC через Keycloak) и Ansible-роли подготовки нод.'
+  - Под каждый кластер — свой inventory.
+  - Серверы выдают админы, мы готовим их ролью k8s-prep и запускаем Kubespray.
+  - Изменения — через MR в репозиторий.
+  - Интервьюер выясняет, ты проектировал кластер или запускал готовое.
+  - Честный ответ был готовый плейбук, я менял конфиги под задачу нормален, если показываешь, что понимаешь, как правильно устроен процесс и что именно в базовой конфигурации.
+  - 'Отдельный репозиторий: Kubespray как git submodule с зафиксированным тегом (не master), inventory/<кластер>/ под каждый кластер, общие group_vars в одном месте.'
+  - 'Базовая конфигурация (baseline) определяется платформенной командой: версии Kubernetes и containerd, CNI и его режим, подсети, режим kube-proxy, аудит-логи apiserver, шифрование секретов в etcd (EncryptionConfiguration), настройки kubelet (резервы ресурсов, eviction-пороги), набор аддонов (ingress, cert-manager, metrics-server, мониторинг).'
+- id: ri-qe93d1b36
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_arch
+  - trivia
+  question:
+    text:
+      en: 'Managed Kubernetes в Terraform: какая версия поднимется, если её не указать'
+      ru: 'Managed Kubernetes в Terraform: какая версия поднимется, если её не указать'
+    code: null
+  expected_points:
+  - Версия по умолчанию у провайдера.
+  - Обычно это не последняя, а рекомендованная для выбранного release channel.
+  - Node group без явной версии берёт версию control plane.
+- id: ri-qeb733e0f
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_arch
+  - trivia
+  question:
+    text:
+      en: 'etcdctl: как проверить здоровье etcd и посмотреть данные'
+      ru: 'etcdctl: как проверить здоровье etcd и посмотреть данные'
+    code: null
+  expected_points:
+  - Объекты лежат в /registry/<ресурс>/<namespace>/<имя> в protobuf.
+  - Секреты не зашифрованы без EncryptionConfiguration (encryption at rest).
+  - Бэкап etcd — бэкап всего кластера; восстановление — etcdutl snapshot restore.
+  - Раздувание базы лечится compact и defrag; при превышении квоты (2 ГБ) — alarm NOSPACE, режим только для чтения.
+- id: ri-qf18dae39
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: 'kubeadm или Kubespray: почему выбрали'
+      ru: 'kubeadm или Kubespray: почему выбрали'
+    code: null
+  expected_points:
+  - kubeadm ставит только основу.
+  - Kubespray добавляет отказоустойчивые мастера, сеть, обновление всех нод одним плейбуком — и это тот же Ansible, которым мы настраиваем остальные серверы.
+  - Внутри Kubespray всё равно использует kubeadm.
+  - 'Это не или-или: Kubespray использует kubeadm внутри.'
+  - Kubespray — набор Ansible-ролей, который готовит хосты, ставит runtime, etcd, kubeadm, CNI и аддоны и делает HA. kubeadm — официальная утилита, которая только инициализирует control plane и подключает ноды.
+  - Что делает — init, join, PKI, static pods control plane, upgrade — всё от подготовки ОС до аддонов, через Ansible
+  - Подготовка хостов — вручную (runtime, sysctl, модули, swap) — автоматически
+  - HA control plane — собирать самому (балансировщик для API) — из коробки (nginx-прокси на нодах или внешний LB)
+- id: ri-qf18f678b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Какие компоненты обеспечивают масштабируемость и отказоустойчивость?
+      ru: Какие компоненты обеспечивают масштабируемость и отказоустойчивость?
+    code: null
+  expected_points:
+  - Отказоустойчивость control plane — etcd с кворумом Raft + несколько мастер-нод; scheduler и controller-manager работают в режиме leader election (активен один, остальные ждут); apiserver масштабируется горизонтально за балансировщиком.
+  - Самовосстановление приложений — ReplicaSet/Deployment пересоздают упавшие поды; Node Controller выселяет поды с недоступной ноды.
+  - Масштабирование нагрузки — HPA (число реплик), VPA (ресурсы существующих подов), Cluster Autoscaler (число нод).
+  - Распределение — scheduler с affinity/anti-affinity, taints/tolerations, topology spread constraints.
+- id: ri-qf876c088
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Кластер не трогали больше года, kubectl пишет «нет прав»: почему'
+      ru: 'Кластер не трогали больше года, kubectl пишет «нет прав»: почему'
+    code: null
+  expected_points:
+  - 'kubectl получает x509: certificate has expired или Unauthorized / нет прав — истёк клиентский сертификат в kubeconfig;'
+  - apiserver не может достучаться до etcd или kubelet-ов, controller-manager и scheduler не аутентифицируются;
+  - kubelet-ы с истёкшими клиентскими сертификатами становятся NotReady (если не включена ротация kubelet).
+  - обновлять кластер хотя бы раз в год (upgrade продлевает сертификаты);
+  - 'Kubespray: auto_renew_certificates: true — systemd-таймер продлевает ежемесячно;'
+  - 'мониторинг сроков: алерт за 30 дней (apiserver_client_certificate_expiration_seconds, x509-certificate-exporter).'

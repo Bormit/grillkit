@@ -1,0 +1,77 @@
+category: gitops-argo-cd
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-nemp05
+  type: knowledge
+  difficulty: 3
+  tags:
+  - gitops
+  - theory
+  question:
+    text:
+      en: 'Argo CD и Helm: где лежат манифесты и как разделять окружения dev, test, prod'
+      ru: 'Argo CD и Helm: где лежат манифесты и как разделять окружения dev, test, prod'
+    code: null
+  expected_points:
+  - 'Хорошая практика: один чарт и разные values на окружение, а не три копии манифестов.'
+  - 'Манифесты чаще держат в отдельном GitOps-репозитории, а не рядом с кодом: так CI меняет только версию образа, а Argo CD следит за одним источником правды.'
+  - Окружения в Argo CD задаются отдельными Application или одним ApplicationSet с генератором.
+  - рядом с кодом — проще старт, но каждый коммит в код вызывает реконсиляцию, и сложно разграничить права на прод;
+  - отдельный репозиторий — CI после сборки обновляет тег образа в envs/dev/values.yaml коммитом или MR, продвижение в prod — отдельным MR с ревью.
+- id: ri-qa315c21d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - gitops
+  - theory
+  question:
+    text:
+      en: Почему Argo CD, а не Flux или push-модель
+      ru: Почему Argo CD, а не Flux или push-модель
+    code: null
+  expected_points:
+  - push — CI-джоба сама применяет изменения в кластер (helm upgrade, kubectl apply).
+  - pull (GitOps) — агент в кластере сам забирает желаемое состояние из Git и применяет.
+  - 'Интерфейс — полноценный веб-UI: дерево ресурсов, дифф, здоровье, ручной sync — только CLI и CRD (UI сторонние: Weave GitOps, Capacitor)'
+  - 'Модель — Application, ApplicationSet, AppProject — набор контроллеров: GitRepository, Kustomization, HelmRelease'
+  - Много кластеров — один Argo CD управляет многими (hub) — обычно Flux в каждом кластере
+  - Helm — рендерит helm template и применяет (нет релиза Helm в кластере) — HelmRelease — настоящий Helm-релиз с историей
+  - RBAC и мультитенантность — свои проекты и SSO — через RBAC Kubernetes
+  - Обновление образов — Argo CD Image Updater (отдельно) — встроенные Image Automation контроллеры
+- id: ri-qacc3676d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - gitops
+  - theory
+  question:
+    text:
+      en: Что такое ArgoCD, какие проблемы решает, как работает?
+      ru: Что такое ArgoCD, какие проблемы решает, как работает?
+    code: null
+  expected_points:
+  - у CI-системы больше нет кредов к проду — компрометация раннера перестаёт быть компрометацией кластера;
+  - состояние кластера гарантировано не только в момент выполнения команды, а постоянно (drift detection);
+  - появляется единое место, где видно, что реально задеплоено, с историей и авторством через Git.
+- id: ri-qe3fc3733
+  type: knowledge
+  difficulty: 3
+  tags:
+  - gitops
+  - theory
+  question:
+    text:
+      en: Зачем Argo CD, если есть GitLab CI
+      ru: Зачем Argo CD, если есть GitLab CI
+    code: null
+  expected_points:
+  - 'GitLab CI отвечает за сборку и проверку (push-модель: джоба сама применяет изменения в кластер).'
+  - 'Argo CD — GitOps: контроллер внутри кластера постоянно сравнивает состояние кластера с Git и приводит к нему.'
+  - 'Это разные задачи, и обычно их используют вместе: CI собирает образ и обновляет тег в Git, Argo CD деплоит.'
+  - 'дрейф и self-heal: ручное изменение в кластере (kubectl edit) Argo CD увидит и откатит.'
+  - 'Git — единственный источник правды: что в Git, то и в кластере; история изменений и аудит — это история коммитов;'
+  - 'pull-модель и безопасность: CI не нужны креды к кластеру и сетевой доступ к apiserver; это важно для прод-кластеров в закрытых сегментах;'
+  - 'видно текущее состояние: UI и CLI показывают, что задеплоено, что расходится, здоровье ресурсов;'
+  - откат — revert коммита;

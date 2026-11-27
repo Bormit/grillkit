@@ -1,0 +1,222 @@
+category: helm
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3h01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: В каком порядке Helm применяет манифесты
+      ru: В каком порядке Helm применяет манифесты
+    code: null
+  expected_points:
+  - 'Helm сортирует ресурсы по типу в фиксированном порядке: сначала то, от чего зависят другие (Namespace, политики, ServiceAccount, Secret, ConfigMap, хранилище, RBAC), потом Service, затем рабочие нагрузки (DaemonSet, Pod, ReplicaSet, Deployment, StatefulSet, Job, CronJob), в конце Ingress и APIService.'
+  - Удаляет в обратном порядке.
+  - Внутри одного типа — по имени.
+- id: ri-b3h02
+  type: knowledge
+  difficulty: 2
+  tags:
+  - helm
+  - trivia
+  question:
+    text:
+      en: helm template, helm diff и helm rollback
+      ru: helm template, helm diff и helm rollback
+    code: null
+  expected_points:
+  - 'Посмотреть до применения: helm template не обращается к кластеру: функция lookup вернёт пусто, .Capabilities — значения по умолчанию.'
+- id: ri-dc3a05
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Как отладить и проверить Helm-чарт перед установкой
+      ru: Как отладить и проверить Helm-чарт перед установкой
+    code: null
+  expected_points:
+  - 'Четыре уровня проверки — от быстрого к полному: helm lint → helm template (+ валидация схем) → --dry-run=server → unit-тесты чарта.'
+  - В CI идут все, локально — template чаще всего.
+  - Команда — Что делает — Нужен кластер
+  - helm lint ./chart -f values-prod.yaml — синтаксис Chart.yaml, ошибки шаблонов, рекомендации — нет
+  - helm template app ./chart -f values-prod.yaml — рендер в stdout, ничего не ставит — нет
+  - kubeconform -strict -summary — проверка отрендеренного YAML по схемам Kubernetes (и CRD) — нет
+  - helm install app ./chart --dry-run=server --debug — рендер + проверка apiserver-ом (admission, схемы CRD), в etcd не пишет — да
+  - helm diff upgrade app ./chart (плагин) — что изменится относительно установленного релиза — да
+- id: ri-dc3a06
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: 'Как в Helm вынести повторяющийся или вычисляемый блок: _helpers.tpl, define и include'
+      ru: 'Как в Helm вынести повторяющийся или вычисляемый блок: _helpers.tpl, define и include'
+    code: null
+  expected_points:
+  - 'Для этого — именованные шаблоны: блок описывается один раз через define (обычно в templates/_helpers.tpl) и подставляется в любые манифесты через include. values.yaml — это данные, логики в нём нет (кроме случая с tpl, см. ниже).'
+  - 'Рестарт подов при смене ConfigMap: checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }} в аннотациях шаблона пода;'
+  - 'tpl — шаблон внутри values: {{ tpl .Values.ingress.host . }} при host: "{{ .Release.Name }}.example.com" — values остаются данными, но могут ссылаться на контекст релиза;'
+  - 'library-чарт — те же define, вынесенные в отдельный чарт с type: library и подключённые зависимостью к десяткам сервисов.'
+- id: ri-q11c5074b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - exp
+  question:
+    text:
+      en: Писал ли Helm-чарты сам, насколько сложные
+      ru: Писал ли Helm-чарты сам, насколько сложные
+    code: null
+  expected_points:
+  - 'Главное — общий чарт charts/common на все сервисы: Deployment, Service, HTTPRoute, HPA, PodDisruptionBudget, ServiceMonitor, NetworkPolicy.'
+  - 'В нём значения по умолчанию: 3 реплики на разных нодах, ресурсы, проверки здоровья, запуск не от root.'
+  - Сервис задаёт только отличия в своём values.
+  - В VK начинал с чартов по шаблонам старших коллег, потом стандартизировал их — подготовка деплоя ускорилась на 20%.
+  - library-чарт (общие шаблоны Deployment, Service, Ingress, HPA, PDB) и тонкие чарты сервисов поверх него, или один универсальный чарт для всех сервисов с разными values;
+  - 'условия в шаблонах: {{- if .Values.ingress.enabled }} — один чарт и с Ingress, и без;'
+  - 'хелперы в _helpers.tpl (define, include): имена, метки, селекторы;'
+  - 'пробы, ресурсы, securityContext, podAnnotations для Vault, checksum/config в аннотации пода, чтобы под перезапускался при изменении ConfigMap:'
+- id: ri-q30b480b6
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: 'Helm: как передать токен сервис-аккаунта в ConfigMap Grafana?'
+      ru: 'Helm: как передать токен сервис-аккаунта в ConfigMap Grafana?'
+    code: null
+  expected_points:
+  - 'С 1.24 секрет с токеном создаётся явно:'
+- id: ri-q4a6303d7
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Чем application-чарт отличается от library?
+      ru: Чем application-чарт отличается от library?
+    code: null
+  expected_points:
+  - Library-чарт содержит только именованные шаблоны (define) и не создаёт ни одного ресурса.
+  - Он нужен, чтобы у десятков сервисов были одинаковые манифесты без копипасты.
+- id: ri-q659384fc
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Как передать секрет в Helm, чтобы никто не увидел
+      ru: Как передать секрет в Helm, чтобы никто не увидел
+    code: null
+  expected_points:
+  - в репозитории лежит secrets.yaml — обычный values-файл, но значения в нём зашифрованы (ключи через age, PGP, AWS KMS, GCP KMS, Vault).
+  - при деплое helm secrets upgrade --install app ./chart -f values.yaml -f secrets.yaml плагин расшифровывает файл на лету и передаёт значения в Helm;
+  - в шаблоне значение попадает в обычный объект Secret.
+  - Переменные CI (masked/protected) → --set → шаблон Secret.
+  - Sealed Secrets — секрет шифруется публичным ключом контроллера в кластере, расшифровать может только он;
+  - External Secrets Operator — синхронизирует секреты из Vault, AWS Secrets Manager, Yandex Lockbox в Kubernetes Secret;
+  - функция lookup в шаблоне, чтобы не перегенерировать уже существующий секрет при апгрейде.
+  - Kubernetes Secret — это base64, а не шифрование.
+- id: ri-q8bd7c296
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Что такое umbrella-чарт и зачем он нужен?
+      ru: Что такое umbrella-чарт и зачем он нужен?
+    code: null
+  expected_points:
+  - Родительский чарт, у которого в Chart.yaml в dependencies перечислены другие чарты.
+  - Ставит их одним релизом с согласованными версиями.
+- id: ri-qcc86230a
+  type: knowledge
+  difficulty: 2
+  tags:
+  - helm
+  - trivia
+  question:
+    text:
+      en: 'Helm: что делает флаг `--atomic`'
+      ru: 'Helm: что делает флаг `--atomic`'
+    code: null
+  expected_points:
+  - При ошибке upgrade Helm откатывает релиз на предыдущую ревизию, при ошибке первой install — удаляет релиз.
+  - 'Автоматически включает --wait: Helm ждёт, пока ресурсы станут Ready, в пределах --timeout (по умолчанию 5 минут).'
+  - В Helm 4 флаг переименован в --rollback-on-failure.
+- id: ri-qdca03a94
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Как устроен Helm-чарт, какие бывают типы чартов
+      ru: Как устроен Helm-чарт, какие бывают типы чартов
+    code: null
+  expected_points:
+  - application (по умолчанию) — устанавливается и создаёт ресурсы;
+  - library — только именованные шаблоны для переиспользования, сам не устанавливается.
+  - 'umbrella-чарт — чарт без своих ресурсов (или с минимумом), который собирает несколько сабчартов в один релиз: dependencies в Chart.yaml с condition: для включения;'
+  - 'сабчарты: значения передаются через ключ с именем сабчарта, общие — через global:;'
+  - 'версионирование: version — версия чарта (semver), appVersion — версия приложения.'
+- id: ri-qe2215101
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: Как стоит и как не стоит писать Helm-чарты? По три пункта
+      ru: Как стоит и как не стоит писать Helm-чарты? По три пункта
+    code: null
+  expected_points:
+  - 'Всё параметризовано через values.yaml с разумными значениями по умолчанию: образ и тег, реплики, ресурсы, пробы, переменные окружения, securityContext. values.schema.json проверяет значения при установке.'
+  - 'Общие куски в _helpers.tpl: имена ресурсов и стандартные метки app.kubernetes.io/*.'
+  - Checksum-аннотация ConfigMap в шаблоне пода.
+  - Плюс проверка в CI и версия чарта (version) по semver отдельно от версии приложения (appVersion).
+  - Секреты открытым текстом в values, которые лежат в Git.
+  - 'Захардкоженные значения: namespace, тег latest, адреса окружений в шаблонах.'
+  - 'Логика в шаблонах: десятки вложенных if и range.'
+  - 'Плюс: нет ресурсов и проб по умолчанию; CRD в обычных шаблонах вместо каталога crds/ (и помнить, что CRD из crds/ Helm при обновлении не обновляет).'
+- id: ri-qfa965123
+  type: knowledge
+  difficulty: 3
+  tags:
+  - helm
+  - theory
+  question:
+    text:
+      en: 'Helm hooks и миграции БД при деплое: какой объект создаётся, чем плох init-контейнер'
+      ru: 'Helm hooks и миграции БД при деплое: какой объект создаётся, чем плох init-контейнер'
+    code: null
+  expected_points:
+  - Helm hooks — ресурсы, которые Helm создаёт в определённый момент жизненного цикла релиза, а не вместе с остальными.
+  - 'Hook — это обычно Job: скрипт выполняется в поде этой Job (часто из образа приложения), Helm ждёт завершения.'
+  - Job упала — релиз падает, Deployment не обновляется (это и нужно);
+  - hook-delete-policy убирает старую Job — иначе следующий деплой упадёт на существующем имени;
+  - 'hook-ресурсы не входят в релиз: helm uninstall их не удалит (если не указана политика удаления).'
+  - при 3 репликах миграция запустится трижды параллельно (нужна блокировка в инструменте миграций);
+  - запускается при каждом рестарте пода, а не только при деплое;
+  - долгая миграция задерживает старт каждого пода.

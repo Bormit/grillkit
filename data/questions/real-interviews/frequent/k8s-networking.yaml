@@ -1,0 +1,192 @@
+category: k8s-networking
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k04
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: 'Service mesh: что это и зачем'
+      ru: 'Service mesh: что это и зачем'
+    code: null
+  expected_points:
+  - Service mesh — инфраструктурный слой для трафика между сервисами (east-west).
+  - Рядом с каждым подом встаёт прокси (sidecar Envoy) или общий прокси на ноде (ambient mode в Istio, Cilium), и весь трафик идёт через него.
+  - Управляет прокси control plane.
+  - Приложение ничего не знает и не меняется.
+  - mTLS между всеми сервисами автоматически, с выпуском и ротацией сертификатов;
+  - 'управление трафиком: канареечные выкатки по процентам, ретраи, таймауты, circuit breaker, зеркалирование;'
+  - 'наблюдаемость: метрики RED для каждого сервиса, распределённые трейсы, карта зависимостей;'
+  - 'авторизация на уровне сервисов: кто кому может звонить.'
+- id: ri-q00bad25b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: 'CNI: почему Calico, какие ещё бывают и чем отличаются'
+      ru: 'CNI: почему Calico, какие ещё бывают и чем отличаются'
+    code: null
+  expected_points:
+  - Связь между нодами — BGP без туннеля или IP-in-IP/VXLAN — VXLAN, Geneve или нативная маршрутизация — VXLAN (или host-gw)
+  - Data plane — iptables или eBPF — eBPF — iptables через kube-proxy
+  - NetworkPolicy — да, плюс свои расширенные — да, плюс L7 (HTTP, gRPC) — нет
+  - Особенности — зрелый, BGP с сетевым железом — замена kube-proxy, Hubble (наблюдаемость), mesh — простой, минимум возможностей
+  - нужны NetworkPolicy — не Flannel;
+  - есть BGP-сеть в ЦОД и хочется без оверлея — Calico;
+  - большой кластер, производительность, отказ от iptables, L7-политики, наблюдаемость — Cilium;
+  - 'iptables vs IPVS vs eBPF: iptables — линейный поиск по правилам, медленнее на тысячах сервисов; IPVS — хэш-таблицы в ядре; eBPF — программы в ядре, обходят netfilter.'
+- id: ri-q0d74ca21
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - exp
+  question:
+    text:
+      en: Расскажи про маршрут пользовательского трафика в кубе
+      ru: Расскажи про маршрут пользовательского трафика в кубе
+    code: null
+  expected_points:
+  - Пользователь приходит по DNS на VIP .100:443 — это пара HAProxy с keepalived.
+  - HAProxy работает в режиме TCP и передаёт трафик на ноды входа, где стоит Gateway API (раньше ingress-nginx) как DaemonSet с hostNetwork.
+  - Там расшифровывается TLS, дальше HTTPRoute сервиса → Service → kube-proxy в режиме IPVS → под.
+  - Сервисов типа LoadBalancer нет — их роль играет HAProxy.
+  - DNS имени сервиса → адрес внешнего балансировщика (облачный LB, MetalLB, HAProxy + keepalived с VIP).
+  - 'Балансировщик L4 → ноды, где работает ingress-контроллер: через Service type: LoadBalancer/NodePort или напрямую на hostPort/hostNetwork.'
+  - 'Ingress-контроллер (nginx, Traefik, HAProxy, Envoy) — L7: завершает TLS, по Host и пути находит Service из правил Ingress (или HTTPRoute в Gateway API).'
+  - Дальше — напрямую в под.
+- id: ri-q2dcd1fb5
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - exp
+  question:
+    text:
+      en: Как была устроена сеть в ваших кластерах
+      ru: Как была устроена сеть в ваших кластерах
+    code: null
+  expected_points:
+  - Calico для сети подов и NetworkPolicy, kube-proxy в режиме IPVS.
+  - 'Снаружи — пара HAProxy с keepalived и четыре VIP: пользователи и API кубера, внутренние интерфейсы, PostgreSQL, S3.'
+  - Сервисов типа LoadBalancer нет, MetalLB в режиме L2 стоит в запасе.
+  - В namespace приложения входящий трафик закрыт, открыт только от Gateway и Prometheus — политики кладёт общий чарт.
+  - 'CNI и режим: Calico с IP-in-IP или VXLAN (оверлей) или BGP без оверлея; Cilium с eBPF.'
+  - 'Подсети: подов (kube_pods_subnet, например 10.233.64.0/18, по /24 на ноду) и сервисов (10.233.0.0/18); не пересекаются с корпоративной сетью.'
+  - 'kube-proxy: iptables или IPVS (или заменён Cilium).'
+  - 'DNS: CoreDNS, NodeLocal DNSCache (кэш на каждой ноде — снижает нагрузку и проблемы conntrack с UDP).'
+- id: ri-q384fee84
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - exp
+  question:
+    text:
+      en: Какие ещё есть варианты публикации сервисов, кроме ingress? Был ли опыт с MetalLB
+      ru: Какие ещё есть варианты публикации сервисов, кроме ingress? Был ли опыт с MetalLB
+    code: null
+  expected_points:
+  - Кроме Ingress у нас Gateway API за внешним HAProxy.
+  - Сервисов типа LoadBalancer нет — их роль играет HAProxy.
+  - MetalLB в режиме L2 установлен как запас, прод-трафик через него не идёт.
+  - Способ — Как работает — Когда использовать
+  - NodePort — На каждой ноде открывается порт 30000–32767, который ведёт в сервис. — За внешним балансировщиком, для тестов.
+  - 'LoadBalancer — Сервис получает отдельный внешний IP. В облаке его выдаёт облако, на своих серверах — MetalLB. — Публикация не-HTTP сервисов: БД, SSH, gRPC.'
+  - hostNetwork / hostPort — Под слушает порт прямо на IP ноды. — Ingress-контроллер на выделенных нодах.
+  - Gateway API — Новый стандарт вместо Ingress. Умеет HTTP, TCP, gRPC. — Новые кластеры, сложная маршрутизация.
+- id: ri-q5eb1b73d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: 'Ingress и Ingress Controller: что это и чем отличаются'
+      ru: 'Ingress и Ingress Controller: что это и чем отличаются'
+    code: null
+  expected_points:
+  - 'Ingress — объект Kubernetes с правилами L7-маршрутизации: какой хост и путь в какой Service, TLS-сертификат.'
+  - Сам по себе ничего не делает.
+- id: ri-q770331de
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: Как работает MetalLB
+      ru: Как работает MetalLB
+    code: null
+  expected_points:
+  - MetalLB даёт сервисам типа LoadBalancer внешние IP на bare metal, где нет облачного балансировщика.
+  - 'Два компонента: controller (выдаёт IP из пула сервисам) и speaker (DaemonSet, анонсирует IP в сеть).'
+  - Как — одна нода отвечает на ARP за IP сервиса, весь трафик идёт через неё — speaker-ы анонсируют IP маршрутизатору по BGP, трафик распределяется ECMP
+  - Балансировка между нодами — нет, одна нода на IP — да
+  - Отказ ноды — другая нода берёт IP через gratuitous ARP, переключение несколько секунд — маршрутизатор убирает маршрут
+  - Требования — одна L2-сеть с клиентами — маршрутизатор с BGP
+  - 'externalTrafficPolicy: Local — трафик только на ноды, где есть поды сервиса, сохраняется IP клиента; в L2 IP анонсирует нода с подом;'
+  - пул не должен пересекаться с DHCP и другими адресами сети;
+- id: ri-qc9cf192a
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: Как Service понимает, в какие поды слать трафик
+      ru: Как Service понимает, в какие поды слать трафик
+    code: null
+  expected_points:
+  - 'Service выбирает поды по меткам: spec.selector сервиса должен совпадать с labels пода.'
+  - Контроллер EndpointSlice ведёт список IP:port готовых подов (прошедших readiness), а kube-proxy на каждой ноде превращает ClusterIP в правила DNAT на эти адреса.
+  - readiness не проходит — под есть, но не Ready, его нет в EndpointSlice.
+  - метки не совпадают с selector (опечатка, другая версия чарта);
+  - 'не тот порт: targetPort не совпадает с портом, который слушает контейнер;'
+  - 'долгие соединения: kube-proxy балансирует соединения, а не запросы.'
+  - 'sessionAffinity: ClientIP — клиент закреплён за подом;'
+  - 'internalTrafficPolicy: Local / externalTrafficPolicy: Local — только поды на той же ноде.'
+- id: ri-qcc010bd7
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_net
+  - trivia
+  question:
+    text:
+      en: Какие типы Service бывают?
+      ru: Какие типы Service бывают?
+    code: null
+  expected_points:
+  - ClusterIP (по умолчанию) — стабильный виртуальный IP + DNS-имя, доступен только внутри кластера.
+  - NodePort — то же + открывает один и тот же порт (30000–32767) на всех нодах.
+  - LoadBalancer — NodePort + автоматический заказ внешнего балансировщика у облака через cloud-controller-manager.
+  - ExternalName — виртуальный IP не создаёт, трафик не балансирует, просто отдаёт CNAME на внешнее DNS-имя. kube-proxy тут не участвует.
+- id: ri-qfc4bddd3
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_net
+  - theory
+  question:
+    text:
+      en: 'Два пода на одной ноде слушают один порт (8000/8800): можно ли'
+      ru: 'Два пода на одной ноде слушают один порт (8000/8800): можно ли'
+    code: null
+  expected_points:
+  - container runtime создаёт для пода отдельный network namespace (держит его pause-контейнер);
+  - CNI-плагин создаёт veth-пару, выдаёт поду IP из подсети ноды, настраивает маршруты.
+  - 'hostPort: 8000 — порт пробрасывается на IP ноды, второй такой под на ту же ноду шедулер не поставит (фильтр NodePorts), он останется в Pending;'
+  - 'hostNetwork: true — под использует сетевой стек ноды, два таких пода на одном порту не уживутся;'
+  - 'два контейнера внутри одного пода на одном порту — конфликт: у контейнеров пода общий network namespace.'

@@ -1,0 +1,91 @@
+category: k8s-security
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Обратиться к Kubernetes API через curl
+      ru: Обратиться к Kubernetes API через curl
+    code: null
+  expected_points:
+  - Да, kube-apiserver — это обычный HTTPS REST API, kubectl просто его клиент.
+  - 'Нужны адрес apiserver, доверие к CA кластера и аутентификация: заголовок Authorization: Bearer <token> или клиентский сертификат.'
+- id: ri-q6b9a1fd9
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Как кластер понимает, кто пользователь: kubeconfig, сертификаты, OIDC'
+      ru: 'Как кластер понимает, кто пользователь: kubeconfig, сертификаты, OIDC'
+    code: null
+  expected_points:
+  - 'В Kubernetes нет объекта пользователь. apiserver верит внешнему источнику: тому, кто подписал сертификат, или OIDC-провайдеру.'
+  - Имя пользователя и группы берутся из удостоверения, а права выдаёт RBAC.
+  - 'клиентский сертификат X.509, подписанный CA кластера: CN = имя пользователя, O = группы.'
+  - токены ServiceAccount — для подов и автоматизации (projected tokens с ограниченным сроком);
+  - 'OIDC (Keycloak, Dex, ADFS) — для людей: вход через корпоративную учётку, группы из AD/LDAP, короткие токены, отзыв доступа — отключить учётку.'
+  - webhook token, прокси-аутентификация (Pinniped, Teleport, Rancher).
+- id: ri-qb4d9d78d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Kubernetes-операторы: что это и зачем'
+      ru: 'Kubernetes-операторы: что это и зачем'
+    code: null
+  expected_points:
+  - Оператор = CRD + контроллер.
+  - CRD добавляет тип объекта (SparkApplication, VMCluster), контроллер через watch в цикле reconcile приводит реальное состояние к описанному и обновляет status.
+- id: ri-qfc3b5fc2
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - exp
+  question:
+    text:
+      en: Как устроен доступ в кластер (RBAC), что давали разработчикам
+      ru: Как устроен доступ в кластер (RBAC), что давали разработчикам
+    code: null
+  expected_points:
+  - Права выданы группам Keycloak, а не людям.
+  - 'Разработчик видит только namespace своего приложения: в dev и stage — логи, exec, port-forward и перезапуск подов, в prod — только смотреть.'
+  - Секретов не видит нигде.
+  - DevOps — весь кластер, но тоже без секретов.
+  - Админы — cluster-admin.
+  - 'Встроенную роль edit не даём: она открывает чтение секретов.'
+  - Доступ = аутентификация (кто ты) + авторизация RBAC (что можно).
+  - 'RBAC — это четыре объекта:'
+- id: ri-qfd743a3d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_sec
+  - case
+  question:
+    text:
+      en: Admission webhooks (и задача с keytab)
+      ru: Admission webhooks (и задача с keytab)
+    code: null
+  expected_points:
+  - Admission — шаг обработки запроса в apiserver после аутентификации и авторизации и до записи в etcd.
+  - 'Встроенные admission-контроллеры (LimitRange, ResourceQuota, PodSecurity, ServiceAccount, NodeRestriction) и внешние вебхуки: - mutating — меняют объект (JSON-patch): sidecar Istio, Vault Agent Injector, дефолтные значения; - validating — только разрешают или отклоняют: Kyverno, OPA Gatekeeper, проверки безопасности.'
+  - 'mutating — меняют объект (JSON-patch): sidecar Istio, Vault Agent Injector, дефолтные значения;'
+  - 'validating — только разрешают или отклоняют: Kyverno, OPA Gatekeeper, проверки безопасности.'
+  - 'failurePolicy: Fail при недоступном вебхуке блокирует создание объектов.'
+  - 'failurePolicy: Ignore — доступнее, но проверки безопасности при падении пропускаются;'
+  - timeoutSeconds (максимум 30) — медленный вебхук замедляет каждый запрос.
+  - В под оператора добавляется sidecar с вебхуком; он и оператор делят emptyDir, смонтированный туда, откуда оператор читает keytab.

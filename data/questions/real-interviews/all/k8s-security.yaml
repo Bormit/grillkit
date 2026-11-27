@@ -1,0 +1,268 @@
+category: k8s-security
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Secret и ConfigMap: разница, шифруются ли секреты'
+      ru: 'Secret и ConfigMap: разница, шифруются ли секреты'
+    code: null
+  expected_points:
+  - Оба хранят конфигурацию и подключаются в под как переменные или файлы.
+  - 'Разница: Secret предназначен для чувствительных данных, по умолчанию не шифруется, а кодируется в base64, хранится в etcd как есть.'
+  - Отличия Secret — отдельные права RBAC, монтирование в tmpfs (не на диск ноды), передача только на ноды с подами, которым он нужен, и возможность включить шифрование в etcd.
+  - 'шифрование at rest в etcd: EncryptionConfiguration с провайдером aescbc, secretbox или kms (ключ во внешнем KMS), флаг apiserver --encryption-provider-config.'
+  - 'RBAC: get и list на secrets — только сервис-аккаунтам, которым нужно. list по namespace отдаёт все секреты сразу;'
+  - 'внешнее хранилище: Vault с инжектором, External Secrets Operator, Secrets Store CSI Driver;'
+  - 'не класть в Git в открытом виде: SOPS, Sealed Secrets.'
+- id: ri-b3k02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Обратиться к Kubernetes API через curl
+      ru: Обратиться к Kubernetes API через curl
+    code: null
+  expected_points:
+  - Да, kube-apiserver — это обычный HTTPS REST API, kubectl просто его клиент.
+  - 'Нужны адрес apiserver, доверие к CA кластера и аутентификация: заголовок Authorization: Bearer <token> или клиентский сертификат.'
+- id: ri-q00f6e25d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - exp
+  question:
+    text:
+      en: Какими инструментами смотришь поды, сервисы, логи, CRD? Только kubectl или что-то удобнее?
+      ru: Какими инструментами смотришь поды, сервисы, логи, CRD? Только kubectl или что-то удобнее?
+    code: null
+  expected_points:
+  - kubectl с kubelogin, k9s — работает с тем же kubeconfig и теми же правами, stern — логи сразу со всех подов сервиса.
+  - Состояние приложений — в ArgoCD, метрики — в Grafana, логи за период — в Kibana.
+  - kubectl — база, его знать обязательно.
+  - Но интервьюер ждёт пару инструментов, которые ускоряют работу.
+  - 'Istio сюда не относится: это service mesh, а не инструмент для работы с кластером.'
+  - Инструмент — Для чего
+  - 'kubectl + krew — База. Плагины: ctx, ns, neat (чистый YAML без служебных полей), tree (дерево владельцев), view-secret, oidc-login'
+  - 'k9s — Терминальный UI: навигация, логи, describe, exec, port-forward'
+- id: ri-q4027564a
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Как создать мне учётку «Орлов Олег» с правами только на поды в namespace test?
+      ru: Как создать мне учётку «Орлов Олег» с правами только на поды в namespace test?
+    code: null
+  expected_points:
+  - 'Практический вопрос на два шага: выдать удостоверение (аутентификация) и выдать права (авторизация).'
+  - 'Два варианта: клиентский сертификат (без внешних систем) или OIDC (правильно для продакшена).'
+- id: ri-q6b9a1fd9
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Как кластер понимает, кто пользователь: kubeconfig, сертификаты, OIDC'
+      ru: 'Как кластер понимает, кто пользователь: kubeconfig, сертификаты, OIDC'
+    code: null
+  expected_points:
+  - 'В Kubernetes нет объекта пользователь. apiserver верит внешнему источнику: тому, кто подписал сертификат, или OIDC-провайдеру.'
+  - Имя пользователя и группы берутся из удостоверения, а права выдаёт RBAC.
+  - 'клиентский сертификат X.509, подписанный CA кластера: CN = имя пользователя, O = группы.'
+  - токены ServiceAccount — для подов и автоматизации (projected tokens с ограниченным сроком);
+  - 'OIDC (Keycloak, Dex, ADFS) — для людей: вход через корпоративную учётку, группы из AD/LDAP, короткие токены, отзыв доступа — отключить учётку.'
+  - webhook token, прокси-аутентификация (Pinniped, Teleport, Rancher).
+- id: ri-q74f9c718
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Что нужно приложению, чтобы читать ConfigMap из Kube API
+      ru: Что нужно приложению, чтобы читать ConfigMap из Kube API
+    code: null
+  expected_points:
+  - token — JWT с ограниченным сроком (около часа), kubelet сам обновляет файл — приложение должно перечитывать его;
+  - ca.crt — CA кластера для проверки apiserver;
+- id: ri-q7624fcee
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - exp
+  question:
+    text:
+      en: Как разработчики подключались, через какой-то kubeconfig?
+      ru: Как разработчики подключались, через какой-то kubeconfig?
+    code: null
+  expected_points:
+  - Через kubelogin.
+  - В kubeconfig нет ни сертификата, ни токена — только адрес кластера и плагин kubectl oidc-login.
+  - Первый запрос открывает браузер, человек входит в Keycloak, kubectl получает токен на несколько минут, дальше он обновляется сам.
+  - Kubeconfig одинаковый для всех, кто ты — решает Keycloak.
+  - Да, всегда через kubeconfig.
+  - Вопрос в том, чем в нём подтверждается личность.
+  - 'Правильный ответ: kubeconfig без секретов внутри, логин через OIDC в браузере.'
+  - Плохой вариант — один общий kubeconfig с админским сертификатом на всех.
+- id: ri-q89afaa5f
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Что такое ServiceAccount и зачем его указывают
+      ru: Что такое ServiceAccount и зачем его указывают
+    code: null
+  expected_points:
+  - 'Kubelet видит под с serviceAccountName: my-sa и запрашивает у API server токен через TokenRequest API.'
+  - API server выдаёт подписанный JWT.
+  - 'Kubelet монтирует в контейнер projected volume в /var/run/secrets/kubernetes.io/serviceaccount/: файлы token, ca.crt и namespace.'
+- id: ri-q9ae3497a
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Kubernetes: где задаются роли и права пользователей, если в ванильном кубе нет хранилища пользователей'
+      ru: 'Kubernetes: где задаются роли и права пользователей, если в ванильном кубе нет хранилища пользователей'
+    code: null
+  expected_points:
+  - Интервьюер проверял, знаешь ли ты, что RBAC встроен в сам Kubernetes, а внешним является только аутентификация.
+  - 'Его фраза в ванильном кубе нет гибкой модели была ловушкой: гибкая модель прав есть (RBAC), нет только хранилища пользователей.'
+  - Роль — Что даёт
+  - view — Чтение почти всего в namespace, кроме Secret
+  - edit — Изменение ресурсов, включая Secret, но не Role/RoleBinding
+  - admin — Всё в namespace, включая управление RBAC внутри него
+  - cluster-admin — Всё во всём кластере
+  - 'ClusterRole можно привязать через RoleBinding: тогда права действуют только в одном namespace.'
+- id: ri-qb4d9d78d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: 'Kubernetes-операторы: что это и зачем'
+      ru: 'Kubernetes-операторы: что это и зачем'
+    code: null
+  expected_points:
+  - Оператор = CRD + контроллер.
+  - CRD добавляет тип объекта (SparkApplication, VMCluster), контроллер через watch в цикле reconcile приводит реальное состояние к описанному и обновляет status.
+- id: ri-qc2d1c1c9
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - exp
+  question:
+    text:
+      en: Были ли запросы от разработчиков на доступ (логи, рестарт подов на dev)? Как организовывали?
+      ru: Были ли запросы от разработчиков на доступ (логи, рестарт подов на dev)? Как организовывали?
+    code: null
+  expected_points:
+  - 'Чтобы не выдавать доступ каждому руками, права привязаны к группам Keycloak: человек пришёл в команду — его добавили в группу dev-<приложение>.'
+  - В dev и stage группа может смотреть логи, делать exec и перезапускать поды, в prod — только смотреть.
+  - Деплой — не через kubectl, а через ArgoCD.
+  - 'Типовая задача: разработчикам нужно самообслуживание на dev (логи, рестарт, describe), но без возможности сломать prod.'
+  - Решение — namespace на команду, группа в IdP, RoleBinding встроенной роли или своей узкой роли.
+- id: ri-qc80fd088
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_sec
+  - case
+  question:
+    text:
+      en: Есть доступ к нодам, но нет kubeconfig. Как прочитать секрет
+      ru: Есть доступ к нодам, но нет kubeconfig. Как прочитать секрет
+    code: null
+  expected_points:
+  - 'kubeconfig администратора на control-plane ноде:'
+  - /etc/kubernetes/kubelet.conf — но Node authorizer пускает только к секретам подов на этой ноде.
+  - Секрет уже на ноде — /var/lib/kubelet/pods/<uid>/volumes/kubernetes.io~secret/.
+  - Токены SA чужих подов — /var/lib/kubelet/pods/*/volumes/kubernetes.io~projected/*/token; найти SA с правами на секреты.
+  - etcd напрямую с сертификатами из /etc/kubernetes/pki/etcd/.
+  - Выпустить себе сертификат ключом CA (/etc/kubernetes/pki/ca.key) с O=system:masters.
+- id: ri-qe5733146
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - theory
+  question:
+    text:
+      en: Что такое securityContext и зачем runAsUser
+      ru: Что такое securityContext и зачем runAsUser
+    code: null
+  expected_points:
+  - Поле — Что делает
+  - runAsUser / runAsGroup — UID и GID процесса, перекрывают USER из образа
+  - runAsNonRoot — Kubelet откажется запускать контейнер, если итоговый UID равен 0
+  - fsGroup — Группа-владелец монтируемых томов, чтобы non-root процесс мог в них писать
+  - readOnlyRootFilesystem — Корневая файловая система только на чтение
+  - allowPrivilegeEscalation — Запрет на повышение привилегий через setuid (флаг no_new_privs)
+  - 'capabilities — Добавить или убрать capabilities ядра, хорошая практика: drop ALL'
+  - privileged — Почти полный доступ к хосту, фактически без изоляции
+- id: ri-qfc3b5fc2
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_sec
+  - exp
+  question:
+    text:
+      en: Как устроен доступ в кластер (RBAC), что давали разработчикам
+      ru: Как устроен доступ в кластер (RBAC), что давали разработчикам
+    code: null
+  expected_points:
+  - Права выданы группам Keycloak, а не людям.
+  - 'Разработчик видит только namespace своего приложения: в dev и stage — логи, exec, port-forward и перезапуск подов, в prod — только смотреть.'
+  - Секретов не видит нигде.
+  - DevOps — весь кластер, но тоже без секретов.
+  - Админы — cluster-admin.
+  - 'Встроенную роль edit не даём: она открывает чтение секретов.'
+  - Доступ = аутентификация (кто ты) + авторизация RBAC (что можно).
+  - 'RBAC — это четыре объекта:'
+- id: ri-qfd743a3d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_sec
+  - case
+  question:
+    text:
+      en: Admission webhooks (и задача с keytab)
+      ru: Admission webhooks (и задача с keytab)
+    code: null
+  expected_points:
+  - Admission — шаг обработки запроса в apiserver после аутентификации и авторизации и до записи в etcd.
+  - 'Встроенные admission-контроллеры (LimitRange, ResourceQuota, PodSecurity, ServiceAccount, NodeRestriction) и внешние вебхуки: - mutating — меняют объект (JSON-patch): sidecar Istio, Vault Agent Injector, дефолтные значения; - validating — только разрешают или отклоняют: Kyverno, OPA Gatekeeper, проверки безопасности.'
+  - 'mutating — меняют объект (JSON-patch): sidecar Istio, Vault Agent Injector, дефолтные значения;'
+  - 'validating — только разрешают или отклоняют: Kyverno, OPA Gatekeeper, проверки безопасности.'
+  - 'failurePolicy: Fail при недоступном вебхуке блокирует создание объектов.'
+  - 'failurePolicy: Ignore — доступнее, но проверки безопасности при падении пропускаются;'
+  - timeoutSeconds (максимум 30) — медленный вебхук замедляет каждый запрос.
+  - В под оператора добавляется sidecar с вебхуком; он и оператор делят emptyDir, смонтированный туда, откуда оператор читает keytab.

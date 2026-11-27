@@ -1,0 +1,242 @@
+category: k8s-workloads
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k03
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'HPA и VPA: как работают'
+      ru: 'HPA и VPA: как работают'
+    code: null
+  expected_points:
+  - HPA (Horizontal Pod Autoscaler) меняет число реплик Deployment или StatefulSet.
+  - 'Контроллер раз в 15 секунд берёт метрики (CPU и память — из metrics-server; свои метрики — через Prometheus Adapter или KEDA) и считает: желаемые реплики = текущие × (текущая метрика / целевая).'
+  - 'Важно: утилизация CPU считается от requests.'
+  - Без requests HPA по CPU не работает.
+  - Есть стабилизация при уменьшении (по умолчанию 5 минут), чтобы не дёргать реплики.
+- id: ri-n2910a06
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - exp
+  question:
+    text:
+      en: 'Пробы liveness, readiness, startup: что делают и кто их пишет'
+      ru: 'Пробы liveness, readiness, startup: что делают и кто их пишет'
+    code: null
+  expected_points:
+  - Эндпоинты /healthz и /ready пишут разработчики в коде сервиса.
+  - В общем Helm-чарте уже заданы проверки здоровья по умолчанию — их ведёт DevOps.
+  - Если у сервиса другие пути или он долго стартует, разработчик меняет путь и задержку в values своего сервиса через MR.
+  - Обе стороны, и это стоит сказать прямо.
+  - Разработчики пишут в приложении эндпоинты здоровья и решают, что значит приложение готово.
+  - DevOps задаёт параметры проб в манифесте или чарте и задаёт стандарт для всех сервисов.
+  - Договариваются вместе.
+  - Интервьюер этим вопросом проверяет, понимаешь ли ты, что пробы — это контракт между приложением и платформой, а не строчка в YAML.
+- id: ri-nemp02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'QoS-классы и ресурсы пода из нескольких контейнеров: когда Guaranteed, где ещё используются requests и limits'
+      ru: 'QoS-классы и ресурсы пода из нескольких контейнеров: когда Guaranteed, где ещё используются requests и limits'
+    code: null
+  expected_points:
+  - Requests и limits задаются на каждый контейнер.
+  - QoS-класс считается по всем контейнерам пода сразу.
+  - Guaranteed — только если у каждого контейнера requests = limits и по CPU, и по памяти.
+  - Заданы оба недостаточно — это самая частая ошибка на собеседованиях.
+  - Класс — Условие — При нехватке памяти
+  - Guaranteed — у всех контейнеров requests = limits по CPU и памяти (если задан только limit — request приравнивается к нему) — последними, oom_score_adj −997
+  - Burstable — хотя бы у одного контейнера есть request или limit, но не Guaranteed — по превышению requests
+  - BestEffort — ни у одного контейнера ничего не задано — первыми, oom_score_adj 1000
+- id: ri-nemp03
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: 'Разнородный кластер: как отправить GPU-приложения только на GPU-ноды и не пустить туда остальных'
+      ru: 'Разнородный кластер: как отправить GPU-приложения только на GPU-ноды и не пустить туда остальных'
+    code: null
+  expected_points:
+  - Нужны две вещи, и сильный ответ называет обе.
+  - 'Притянуть GPU-поды на GPU-ноды: nodeSelector или node affinity, а лучше запрос ресурса nvidia.com/gpu.'
+  - 'Не пустить остальные поды на дорогие GPU-ноды: taint на нодах и toleration только у GPU-приложений.'
+  - 'Affinity без taint решает только половину задачи: обычные поды спокойно займут GPU-ноды, и GPU-подам не хватит места.'
+  - toleration разрешает, но не притягивает.
+  - DaemonSet-ы (логи, мониторинг) должны иметь toleration, иначе на GPU-нодах не будет агентов;
+  - 'GPU нельзя поделить обычными requests: целое число карт.'
+  - Механизм — Чьё свойство — Действие — Типичные задачи
+- id: ri-q1ec0dffd
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - exp
+  question:
+    text:
+      en: Был ли опыт со stateful-приложениями (PV/PVC)? Как разворачивали и поддерживали?
+      ru: Был ли опыт со stateful-приложениями (PV/PVC)? Как разворачивали и поддерживали?
+    code: null
+  expected_points:
+  - 'Данные баз в Kubernetes не держим: PostgreSQL, Kafka и Elasticsearch — на отдельных серверах.'
+  - Тем, кому в кластере нужен диск, его даёт ceph-csi из Ceph RBD, pool kubernetes.
+  - Бэкап манифестов и дисков — Velero в S3 на Ceph.
+  - 'PersistentVolume (PV) — конкретный том: диск в СХД, RBD-образ Ceph, каталог на ноде.'
+  - 'PersistentVolumeClaim (PVC) — заявка пода на том: размер и режим доступа.'
+  - 'StorageClass — описывает, как создавать тома по заявкам: какой CSI-драйвер (provisioner), какие параметры.'
+  - CSI-драйвер — плагин конкретного хранилища, который создаёт, подключает и монтирует тома.
+  - 'accessModes: ReadWriteOnce (том подключён к одной ноде; типично для блочных дисков и БД), ReadWriteOncePod (строго один под), ReadOnlyMany, ReadWriteMany (много нод одновременно; NFS, CephFS);'
+- id: ri-q21b1f89d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что такое init-контейнер и sidecar? Есть ли в кубе такая сущность, как контейнер?
+      ru: Что такое init-контейнер и sidecar? Есть ли в кубе такая сущность, как контейнер?
+    code: null
+  expected_points:
+  - Минимальная единица, которой управляет Kubernetes, — под.
+  - Контейнер — не отдельный объект API, а часть спецификации пода.
+  - 'В поде бывают три вида контейнеров: init, основные и сайдкары (в новых версиях — нативные сайдкары).'
+  - 'Частые ошибки: считать, что сайдкар подменяет рабочий контейнер на ходу, и что pause-контейнер помнит IP при смене реплик — оба утверждения неверны.'
+  - Тип — Когда работает — Порядок — Примеры
+  - Init — До основных, до успешного завершения — Строго по очереди — Миграции, ожидание зависимостей, vault-agent-init
+  - Основной — Всё время жизни пода — Параллельно — Приложение
+  - Сайдкар (обычный) — Параллельно с основным — Без гарантий порядка — Старые схемы с Envoy, Fluent Bit в поде
+- id: ri-q33774dcb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Под и контейнер: разница'
+      ru: 'Под и контейнер: разница'
+    code: null
+  expected_points:
+  - 'делят сетевой namespace: у пода один IP, контейнеры общаются друг с другом через localhost и не могут занять один и тот же порт;'
+  - делят IPC и могут делить тома (volumes);
+  - всегда размещаются на одной ноде и планируются вместе;
+  - имеют общий жизненный цикл.
+- id: ri-q4dc45220
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что происходит после kubectl apply манифеста Deployment (до Running)
+      ru: Что происходит после kubectl apply манифеста Deployment (до Running)
+    code: null
+  expected_points:
+  - аутентификация — кто ты (сертификат, токен, OIDC);
+  - авторизация — можно ли (RBAC);
+  - mutating admission — дефолты, sidecar-ы (Vault Injector, Istio);
+  - валидация схемы;
+  - validating admission — вебхуки, ValidatingAdmissionPolicy, Kyverno;
+  - запись в etcd, ответ клиенту.
+  - filter — requests против свободного allocatable, taints и tolerations, nodeSelector и affinity, hostPort, тома;
+  - score — балансировка, preferred affinity, topology spread;
+- id: ri-q5c3a9c9c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как через pod anti-affinity разнести реплики приложения по разным нодам
+      ru: Как через pod anti-affinity разнести реплики приложения по разным нодам
+    code: null
+  expected_points:
+  - 'topologyKey: kubernetes.io/hostname — ключевая строка: она задаёт, что "домен уникальности" — это одна нода. Правило required жёсткое: если свободной ноды без такого пода нет, новый под останется в Pending.'
+- id: ri-q64928ccb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Deployment, ReplicaSet и DaemonSet: разница'
+      ru: 'Deployment, ReplicaSet и DaemonSet: разница'
+    code: null
+  expected_points:
+  - Объект — Что делает — Когда
+  - ReplicaSet — держит N одинаковых подов по селектору — напрямую почти не используют
+  - Deployment — ReplicaSet-ы + стратегия обновления (RollingUpdate, Recreate), история ревизий, откат — stateless-приложения
+  - StatefulSet — стабильные имена (db-0, db-1), свой PVC на каждый под (volumeClaimTemplates), порядок запуска и остановки, DNS через headless Service — БД, Kafka, ZooKeeper, всё с идентичностью
+  - DaemonSet — по одному поду на каждую (подходящую) ноду, новые ноды получают под автоматически — агенты логов и мониторинга, CNI, kube-proxy
+  - Job / CronJob — выполнить до завершения / по расписанию — миграции, бэкапы
+- id: ri-qa3a92fdd
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Почему у подов StatefulSet свои DNS-имена, что это даёт?
+      ru: Почему у подов StatefulSet свои DNS-имена, что это даёт?
+    code: null
+  expected_points:
+  - 'Кластерные stateful-системы требуют, чтобы узлы обращались к конкретным экземплярам: к лидеру, к реплике, к соседу по кластеру.'
+  - Обычный Service балансирует на случайный под, это не подходит.
+  - Headless service создаёт DNS-запись для каждого пода, и благодаря стабильным именам эти адреса переживают пересоздание.
+  - 'Kafka: advertised.listeners каждого брокера указывает на его DNS-имя, клиенты подключаются к нужному брокеру.'
+  - 'ZooKeeper, etcd: в конфиге перечислены все участники: server.0=zk-0.zk-headless:2888:3888 и т. д.'
+  - 'PostgreSQL с репликацией: реплика подключается к мастеру по имени pg-0.pg-headless.'
+  - 'Elasticsearch: discovery.seed_hosts по именам мастер-нод.'
+- id: ri-qe40c20be
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что такое requests и limits, как Kubernetes их использует, что требуется от приложения
+      ru: Что такое requests и limits, как Kubernetes их использует, что требуется от приложения
+    code: null
+  expected_points:
+  - Requests — то, под что шедулер резервирует место на ноде, и гарантированная доля при конкуренции.
+  - Limits — потолок.
+  - При превышении CPU троттлится, память — убивает (OOMKilled).
+  - 'CPU request → вес cpu.weight: действует только при конкуренции, свободный CPU можно брать сверх request;'
+  - CPU limit → квота CFS cpu.max (N мкс за период 100 мс).
+  - memory limit → memory.max, превышение → OOM killer → exit code 137;
+  - memory request — для шедулера и порядка выселения (первыми — поды, превысившие requests).
+  - шедулер — только requests, не limits и не фактическое потребление;
+- id: ri-qfafb6f3e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как пользователь узнаёт статус пода
+      ru: Как пользователь узнаёт статус пода
+    code: null
+  expected_points:
+  - Kubelet патчит status пода (subresource pods/status) через API server, kubectl get pod читает его оттуда.
+  - 'Отдельно пишутся Events (FailedScheduling, Pulling, BackOff) — первое, куда смотреть при дебаге: kubectl describe pod, kubectl get events.'

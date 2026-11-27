@@ -1,0 +1,65 @@
+category: k8s-troubleshooting
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-q432ca07d
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: 'Под убивают по памяти: как понять, что это именно OOM'
+      ru: 'Под убивают по памяти: как понять, что это именно OOM'
+    code: null
+  expected_points:
+  - OOMKilled и exit code 137 (128 + 9, SIGKILL) — контейнер превысил свой memory limit, ядро убило процесс внутри cgroup;
+  - exit code 137 без OOMKilled — SIGKILL по другой причине (не прошла liveness и не уложился в terminationGracePeriodSeconds, ручной kill);
+  - 'Evicted в статусе пода — kubelet выселил под из-за нехватки памяти на ноде (MemoryPressure), это другое: лимит пода мог быть и не превышен.'
+  - container_memory_working_set_bytes против kube_pod_container_resource_limits{resource="memory"} — по нему решает kubelet;
+  - kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}, рост kube_pod_container_status_restarts_total.
+  - Утечка или реальная потребность?
+  - 'Java: heap — не вся память.'
+  - Поднять лимит по данным, не на глаз; request = limit для памяти.
+- id: ri-q83a03cfe
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_debug
+  - exp
+  question:
+    text:
+      en: 'Под не запускается или в CrashLoopBackOff: порядок разбора'
+      ru: 'Под не запускается или в CrashLoopBackOff: порядок разбора'
+    code: null
+  expected_points:
+  - 'Порядок: kubectl describe pod (Last State, Exit Code, события) → kubectl logs --previous → дальше по коду выхода.'
+  - 'Пример из практики: после правки секрета в Vault новые поды ушли в CrashLoopBackOff.'
+  - В логах — api_key is empty, в /vault/secrets/config вместо значения <no value>, а init-контейнер vault-agent-init при этом зелёный. vault kv metadata get показал новую версию час назад — кто-то переименовал ключ через веб-интерфейс.
+  - Откатили vault kv rollback, удалили упавшие поды.
+  - Статус — Что значит — Куда смотреть
+  - 'Pending — не назначен на ноду — Events: FailedScheduling — ресурсы, taints, affinity, PVC не привязан, лимит 110 подов'
+  - ContainerCreating (долго) — проблема до старта — тома (FailedMount), CNI, секрет или ConfigMap не найден
+  - ImagePullBackOff / ErrImagePull — не скачивается образ — имя и тег, доступ к реестру, imagePullSecrets, лимиты Docker Hub
+- id: ri-qa26ff5df
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_debug
+  - case
+  question:
+    text:
+      en: Из пода не резолвится yandex.ru. Куда смотреть? Что если с ноды всё работает, а из пода нет?
+      ru: Из пода не резолвится yandex.ru. Куда смотреть? Что если с ноды всё работает, а из пода нет?
+    code: null
+  expected_points:
+  - nameserver — куда под шлёт запросы.
+  - search — домены, которые подставляются к коротким именам;
+  - ndots:5 — имя, в котором меньше пяти точек, сначала пробуется со всеми search-доменами.
+  - 'ещё проверить dnsPolicy пода: ClusterFirst, Default или None.'
+  - 'NAT для исходящего трафика подов: в Calico поле natOutgoing: true в IPPool;'
+  - NetworkPolicy с default deny на egress — нужно явно разрешить DNS (UDP и TCP 53) и исходящий трафик;
+  - 'MTU: на IPIP или VXLAN большие пакеты могут теряться, ответы DNS по TCP или крупные HTTPS-ответы не доходят;'
+  - маршруты и правила iptables на ноде.

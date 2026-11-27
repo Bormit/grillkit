@@ -3069,6 +3069,14 @@
         'data-branch="theory" data-item-id="' +
         escapeHtml(answer.question_id) +
         '">Mark as known</button>';
+      if (String(answer.question_id).indexOf("ri-") === 0) {
+        /* Real-interviews bank: link to the answer in the local copy of the question base. */
+        html +=
+          '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" ' +
+          'href="/static/base/index.html#q=' +
+          encodeURIComponent(answer.question_id) +
+          '">Ответ в базе</a>';
+      }
     }
     html += "</div>" + escapeHtml(answer.question_text);
     if (answer.question_code) {

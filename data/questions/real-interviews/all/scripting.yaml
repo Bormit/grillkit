@@ -1,0 +1,130 @@
+category: scripting
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3l11
+  type: knowledge
+  difficulty: 4
+  tags:
+  - script
+  - case
+  question:
+    text:
+      en: Отладка большого bash-скрипта и передача аргументов
+      ru: Отладка большого bash-скрипта и передача аргументов
+    code: null
+  expected_points:
+  - Включить трассировку bash -x, посмотреть код возврата и где именно скрипт завершается, при необходимости — strace.
+  - Аргументы — позиционные параметры $1, $2, все разом "$@", количество $#, для опций — getopts.
+  - set -e и одна команда вернула не ноль;
+  - 'ранний exit в условии: не задана переменная окружения, нет файла, не тот пользователь;'
+  - поменялся путь к утилите или её вывод (скрипт парсит вывод команды, а формат изменился);
+  - EXIT прячет ошибку.
+- id: ri-b3l12
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - theory
+  question:
+    text:
+      en: 'Bash: фоновые процессы, параллельность и запуск по расписанию'
+      ru: 'Bash: фоновые процессы, параллельность и запуск по расписанию'
+    code: null
+  expected_points:
+  - Фон — &, дождаться — wait.
+  - Параллельно обработать список — xargs -P или GNU parallel.
+  - По расписанию — cron или таймеры systemd.
+- id: ri-b3p01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - theory
+  question:
+    text:
+      en: Компилируемые и интерпретируемые языки; где Java
+      ru: Компилируемые и интерпретируемые языки; где Java
+    code: null
+  expected_points:
+  - 'сборка в CI: Go — один бинарник, Java — JAR и JVM в образе, Python — зависимости в образе;'
+  - 'размер и база образа: Go можно в scratch, Java нужна JRE, Python — интерпретатор;'
+  - 'ресурсы: JVM дольше стартует и требует startupProbe, а memory limit должен учитывать не только heap.'
+- id: ri-q09b06395
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - theory
+  question:
+    text:
+      en: 'Python: конфликты зависимостей — что это и как решать'
+      ru: 'Python: конфликты зависимостей — что это и как решать'
+    code: null
+  expected_points:
+  - 'виртуальное окружение на каждый проект (python -m venv .venv): зависимости проектов не пересекаются.'
+  - 'никогда не ставить через sudo pip install в системный Python: можно сломать системные утилиты, которые от него зависят.'
+  - поднять или опустить версию одного из пакетов до совместимой;
+  - lock-файл, чтобы найденный рабочий набор версий фиксировался и воспроизводился;
+  - constraints-файл (pip install -c constraints.txt) — общие ограничения версий для нескольких проектов;
+  - 'pipx для CLI-утилит (ansible, awscli): каждая ставится в своё изолированное окружение;'
+  - в крайнем случае — разнести конфликтующие компоненты по разным окружениям или контейнерам.
+- id: ri-q856fac16
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - theory
+  question:
+    text:
+      en: Насколько хорошо знаешь Bash? Чем отличаются круглые, квадратные и фигурные скобки?
+      ru: Насколько хорошо знаешь Bash? Чем отличаются круглые, квадратные и фигурные скобки?
+    code: null
+  expected_points:
+  - Синтаксис — Что это
+  - '( cmd ) — подоболочка: команды в отдельном процессе, изменения переменных и cd не выходят наружу'
+  - '$( cmd ) — подстановка вывода команды: files=$(ls)'
+  - '(( expr )) — арифметика: (( i++ )), if (( a > b ))'
+  - '$(( expr )) — результат арифметики: echo $(( 2 * 3 ))'
+  - '[ expr ] — команда test, POSIX: [ -f file ], переменные обязательно в кавычках'
+  - '[[ expr ]] — расширенный тест bash: без проблем с пробелами, &&, ` —  — , шаблоны ==, регулярки =~`'
+  - '{ cmd; } — группа команд в текущей оболочке: { echo a; echo b; } > out'
+- id: ri-q87ce67fe
+  type: knowledge
+  difficulty: 2
+  tags:
+  - script
+  - trivia
+  question:
+    text:
+      en: Где хранятся зависимости для pip
+      ru: Где хранятся зависимости для pip
+    code: null
+  expected_points:
+  - 'установка: pip install -r requirements.txt;'
+  - 'снять текущие версии из окружения: pip freeze > requirements.txt;'
+  - версии нужно пинить через ==.
+  - 'pip-tools: в requirements.in пишешь прямые зависимости, pip-compile генерирует requirements.txt со всеми транзитивными зависимостями, точными версиями и хешами;'
+  - pyproject.toml — современный стандарт описания проекта (PEP 621), зависимости в секции [project] dependencies;
+  - Poetry (poetry.lock), uv (uv.lock), Pipenv (Pipfile.lock) — менеджеры с lock-файлами из коробки. uv сейчас быстро становится стандартом из-за скорости.
+- id: ri-qf36ebf12
+  type: knowledge
+  difficulty: 3
+  tags:
+  - script
+  - exp
+  question:
+    text:
+      en: На каком языке пишешь скрипты
+      ru: На каком языке пишешь скрипты
+    code: null
+  expected_points:
+  - Bash — для рутины и cron, это ещё с банка.
+  - Python — для скриптов посложнее.
+  - В VK писал скрипты на Python, Go и Bash.
+  - set -euo pipefail, trap для очистки, проверка кодов возврата;
+  - getopts для аргументов, функции, массивы;
+  - shellcheck в CI;
+  - 'понимание, где Bash заканчивается: если нужна сложная логика, JSON, HTTP, обработка ошибок — Python.'
+  - 'стандартная библиотека: subprocess, json, argparse, pathlib, logging, concurrent.futures;'

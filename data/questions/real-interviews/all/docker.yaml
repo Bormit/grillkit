@@ -1,0 +1,404 @@
+category: docker
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3d01
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Откуда взялся первый базовый образ: scratch, distroless, alpine'
+      ru: 'Откуда взялся первый базовый образ: scratch, distroless, alpine'
+    code: null
+  expected_points:
+  - Все образы в итоге строятся от scratch — пустого образа без единого файла.
+  - 'Базовые образы дистрибутивов (debian, alpine) собираются так: FROM scratch и ADD rootfs.tar.xz / с корневой ФС, собранной инструментами дистрибутива (debootstrap и аналогами).'
+  - scratch — ничего, кроме вашего бинарника.
+  - 'distroless (gcr.io/distroless/static, base, java) — только runtime-зависимости: glibc, сертификаты, tzdata, пользователь nonroot.'
+  - 'alpine — около 5 МБ, есть sh и apk, но musl вместо glibc: некоторые бинарники и библиотеки ведут себя иначе (DNS, производительность Python-колёс);'
+  - slim-версии (debian:bookworm-slim) — когда нужна glibc и совместимость.
+- id: ri-b3d02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Сколько контейнеров можно запустить на одном хосте и что ограничивает
+      ru: Сколько контейнеров можно запустить на одном хосте и что ограничивает
+    code: null
+  expected_points:
+  - Жёсткого лимита у Docker нет.
+  - Ограничивают ресурсы (память, CPU, диск) и ряд скрытых лимитов, в которые упираются раньше.
+  - Интервьюер, судя по подсказке про Kubernetes, ждал адреса в подсети и лимит подов на ноду.
+  - IP-адреса сети bridge.
+  - maxPods у kubelet — по умолчанию 110 подов на ноду.
+  - 'PID-ы: kernel.pid_max, pids.max в cgroup;'
+  - 'дескрипторы и inotify: fs.file-max, fs.inotify.max_user_instances, max_user_watches — частая причина падений при большом числе контейнеров;'
+  - conntrack-таблица при большом сетевом трафике;
+- id: ri-b3d03
+  type: knowledge
+  difficulty: 4
+  tags:
+  - docker
+  - case
+  question:
+    text:
+      en: 'Стандартная подсеть Docker занята в сети компании: как поменять при установке'
+      ru: 'Стандартная подсеть Docker занята в сети компании: как поменять при установке'
+    code: null
+  expected_points:
+  - 'Задать адреса в /etc/docker/daemon.json до первого запуска (или перезапустить демон после изменения): bip для docker0 и default-address-pools для сетей, которые Docker создаёт сам (в том числе Compose).'
+- id: ri-b3d04
+  type: knowledge
+  difficulty: 2
+  tags:
+  - docker
+  - trivia
+  question:
+    text:
+      en: Rootless-контейнеры и запуск не от root
+      ru: Rootless-контейнеры и запуск не от root
+    code: null
+  expected_points:
+  - 'Два разных понятия, и стоит их развести: 1.'
+  - Контейнер не от root — процесс в контейнере работает под непривилегированным пользователем (USER 10001 в Dockerfile, runAsNonRoot и runAsUser в Kubernetes).
+  - 'Это базовая практика: при побеге из контейнера атакующий не root на хосте.'
+  - Rootless-режим среды — сам демон или рантайм работает без root (rootless Docker, Podman по умолчанию).
+  - 'Используются user namespaces: root внутри контейнера отображается в обычного пользователя на хосте (/etc/subuid, /etc/subgid).'
+- id: ri-b3d05
+  type: knowledge
+  difficulty: 4
+  tags:
+  - docker
+  - case
+  question:
+    text:
+      en: 'Секреты в Docker-образе: удаление в следующем слое не помогает, как избежать'
+      ru: 'Секреты в Docker-образе: удаление в следующем слое не помогает, как избежать'
+    code: null
+  expected_points:
+  - Сменить секрет сразу — считать скомпрометированным.
+  - Удалить образ и все его теги из реестра, почистить кэш раннеров.
+  - Найти, куда образ успел попасть (кластеры, зеркала, ноутбуки).
+  - 'BuildKit secrets — секрет монтируется только на время одного RUN и не попадает ни в слой, ни в кэш:'
+  - 'SSH-агент для приватных репозиториев: RUN --mount=type=ssh git clone git@... и docker build --ssh default .;'
+  - '.dockerignore: .git, .env, *.pem, .npmrc;'
+  - 'multi-stage: секрет нужен на этапе сборки — в финальный образ копируется только артефакт;'
+  - 'секреты приложения — не в образе, а при запуске: переменные из Secret или Vault, файлы из тома;'
+- id: ri-pl01
+  type: knowledge
+  difficulty: 4
+  tags:
+  - docker
+  - case
+  question:
+    text:
+      en: Собрать аналог Docker-контейнера без Docker, только системными утилитами
+      ru: Собрать аналог Docker-контейнера без Docker, только системными утилитами
+    code: null
+  expected_points:
+  - Docker — обёртка над механизмами ядра.
+  - 'Контейнер собирается руками из тех же частей: корневая ФС, namespaces, cgroups, урезанные привилегии.'
+- id: ri-q1e70177f
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Что такое контейнер и чем обеспечивается изоляция
+      ru: Что такое контейнер и чем обеспечивается изоляция
+    code: null
+  expected_points:
+  - Контейнер — это обычный процесс Linux (или группа процессов), который ядро изолирует и ограничивает.
+  - 'Отдельного ядра и виртуализации нет: ядро общее с хостом.'
+  - С хоста контейнер виден в ps как обычный процесс.
+  - Namespaces — что процесс видит.
+  - Namespace — Что изолирует
+  - pid — дерево процессов, внутри свой PID 1
+  - net — интерфейсы, IP, маршруты, порты, iptables
+  - mnt — точки монтирования, своя ФС
+- id: ri-q2ddf3b88
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Виртуализация и контейнеризация: разница и когда что использовать'
+      ru: 'Виртуализация и контейнеризация: разница и когда что использовать'
+    code: null
+  expected_points:
+  - Ядро — своё — общее с хостом
+  - Старт — десятки секунд — минуты — доли секунды
+  - Накладные расходы — ОС на каждую ВМ — почти нулевые
+  - 'Изоляция — сильная, аппаратная граница — слабее: уязвимость ядра затрагивает всех'
+  - Плотность — десятки на хост — сотни на хост
+  - Образ — диск ВМ (гигабайты) — слои образа (мегабайты)
+  - 'гипервизоры первого типа (работают прямо на железе): VMware ESXi, Microsoft Hyper-V, Xen, KVM (модуль ядра Linux, превращает Linux в гипервизор);'
+  - 'второго типа (поверх обычной ОС): VirtualBox, VMware Workstation;'
+- id: ri-q343f8784
+  type: knowledge
+  difficulty: 2
+  tags:
+  - docker
+  - trivia
+  question:
+    text:
+      en: 'Dockerfile: какие инструкции создают слои'
+      ru: 'Dockerfile: какие инструкции создают слои'
+    code: null
+  expected_points:
+  - 'Слои с файлами создают: RUN, COPY, ADD.'
+  - 'Только метаданные (записи в конфиге образа, без слоя): ENV, LABEL, CMD, ENTRYPOINT, EXPOSE, USER, ARG, STOPSIGNAL, HEALTHCHECK, VOLUME.'
+  - FROM новый слой не создаёт, он берёт слои базового образа.
+- id: ri-q44a42947
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Почему VDI плохо ложится на контейнеры
+      ru: Почему VDI плохо ложится на контейнеры
+    code: null
+  expected_points:
+  - 'VDI — это полноценный пользовательский рабочий стол: init-система, графический стек, драйверы, часто GPU, десятки процессов, сессии пользователей, постоянное состояние.'
+  - И очень часто это Windows, которую на Linux-ядре не запустить в принципе.
+- id: ri-q4d3f793b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Что умеет VM, чего не умеет контейнер
+      ru: Что умеет VM, чего не умеет контейнер
+    code: null
+  expected_points:
+  - иметь свою версию ядра, свои модули ядра и sysctl, не влияя на хост;
+  - 'эмулировать другое железо и другую архитектуру (QEMU: ARM на x86);'
+  - live migration между хостами;
+  - 'обеспечивать изоляцию на уровне железа: kernel panic в VM не роняет хост.'
+- id: ri-q55107010
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Оптимизация Dockerfile: multi-stage и best practices'
+      ru: 'Оптимизация Dockerfile: multi-stage и best practices'
+    code: null
+  expected_points:
+  - Цели — маленький образ, быстрая сборка за счёт кэша, безопасность.
+  - Главные приёмы — multi-stage и правильный порядок слоёв.
+  - 'минимальная база с конкретной версией (лучше с дайджестом): distroless, slim, alpine (musl — бывают сюрпризы), scratch для статического Go;'
+  - 'порядок слоёв: редко меняющееся выше (зависимости), код ниже;'
+  - 'apt-get update и install в одном RUN с очисткой: иначе слой с update закэшируется и через месяц install возьмёт устаревшие списки пакетов:'
+  - '.dockerignore: .git, node_modules, .env, ключи;'
+  - COPY, а не ADD (ADD распаковывает архивы и качает URL — непредсказуемо);
+  - exec-форма ENTRYPOINT ["app"], чтобы приложение было PID 1 и получало SIGTERM;
+- id: ri-q8195b306
+  type: knowledge
+  difficulty: 2
+  tags:
+  - docker
+  - trivia
+  question:
+    text:
+      en: Java-сервис в Docker давно не обновлялся, нужно запустить его с дополнительным флагом. Можно ли без правки Dockerfile и пересборки образа?
+      ru: Java-сервис в Docker давно не обновлялся, нужно запустить его с дополнительным флагом. Можно ли без правки Dockerfile и пересборки образа?
+    code: null
+  expected_points:
+  - 'Можно, и для Java есть ответ, который интервьюер оценил бы выше всего: переменная JAVA_TOOL_OPTIONS.'
+  - JVM читает её сама при старте, и ни entrypoint, ни образ менять не нужно.
+- id: ri-q838213d8
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Слои образа: что это, как хранятся (OverlayFS, copy-on-write), кэш сборки'
+      ru: 'Слои образа: что это, как хранятся (OverlayFS, copy-on-write), кэш сборки'
+    code: null
+  expected_points:
+  - lowerdir — слои образа, только чтение, сложены друг на друга;
+  - upperdir — записываемый слой этого контейнера;
+  - merged — объединённый вид, его видит процесс.
+- id: ri-q998f40b5
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Docker-образ: почему лучше меньше слоёв'
+      ru: 'Docker-образ: почему лучше меньше слоёв'
+    code: null
+  expected_points:
+  - Файл, созданный в одном слое и удалённый в другом, остаётся в образе.
+  - 'Pull и push: меньше объектов качать и проверять.'
+  - 'Overlayfs: меньше уровней при поиске файла.'
+- id: ri-qa15c3f02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Может ли версия ядра в контейнере отличаться от хостовой
+      ru: Может ли версия ядра в контейнере отличаться от хостовой
+    code: null
+  expected_points:
+  - приложение, которому нужна функция нового ядра (io_uring, некоторые eBPF-возможности, системные вызовы), не заработает на старом хосте, какой бы образ ни был;
+  - модули ядра из контейнера загрузить нельзя (без опасных привилегий) — их грузят на хосте;
+  - 'sysctl внутри контейнера: часть параметров изолирована namespace-ами (сетевые net.*), остальные — общие для хоста и меняются только с хоста;'
+  - уязвимость в ядре затрагивает все контейнеры хоста.
+- id: ri-qa3cc4ad5
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Что можно ограничить через cgroups
+      ru: Что можно ограничить через cgroups
+    code: null
+  expected_points:
+  - memory (memory.max, memory.high) — лимит памяти, при превышении OOM-killer (OOMKilled);
+  - cpu — cpu.max (жёсткий лимит и троттлинг, из limits.cpu) и cpu.weight (доля при конкуренции, из requests.cpu);
+  - io (io.max) — IOPS и пропускная способность на устройство;
+  - pids (pids.max) — максимум процессов, защита от fork-бомб и зомби;
+  - 'cpuset — привязка к ядрам и NUMA-нодам (важно для GPU: CPU того же NUMA-узла, что и карта);'
+  - hugetlb — huge pages;
+  - devices — доступ к устройствам (в v2 через eBPF).
+- id: ri-qb397380e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'В образе нет нужной утилиты (ping и т. п.): как выполнить команду'
+      ru: 'В образе нет нужной утилиты (ping и т. п.): как выполнить команду'
+    code: null
+  expected_points:
+  - Не ставить утилиты в образ на проде, а подключиться к namespaces контейнера из другого места, где утилиты есть.
+  - 'Варианты от правильного к крайнему:'
+- id: ri-qd26df40a
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Как устроена сеть в Docker
+      ru: Как устроена сеть в Docker
+    code: null
+  expected_points:
+  - Docker создаёт на хосте Linux-bridge docker0 с адресом вроде 172.17.0.1.
+  - Для каждого контейнера создаётся veth pair — виртуальный кабель с двумя концами.
+  - На хосте появляется маршрут 172.17.0.0/16 dev docker0, поэтому хост достаёт до контейнера по IP напрямую, через маршрутизацию.
+  - 'Исходящий трафик контейнера в интернет: включён ip_forward, в iptables правило MASQUERADE в nat POSTROUTING (SNAT) подменяет адрес контейнера на адрес хоста.'
+  - 'Проброс портов -p 8080:80: правило DNAT в цепочке DOCKER таблицы nat перенаправляет трафик с порта хоста на IP:порт контейнера.'
+  - В пользовательских сетях (docker network create) есть встроенный DNS на 127.0.0.11, поэтому контейнеры находят друг друга по имени.
+- id: ri-qd57d3e7a
+  type: knowledge
+  difficulty: 2
+  tags:
+  - docker
+  - trivia
+  question:
+    text:
+      en: Какое максимальное и минимальное количество слоёв у Docker-образа?
+      ru: Какое максимальное и минимальное количество слоёв у Docker-образа?
+    code: null
+  expected_points:
+  - Ограничение связано с тем, сколько lowerdir можно передать overlayfs при монтировании.
+  - Например, FROM scratch + COPY binary /.
+- id: ri-qe8a118fe
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: Может ли в образе быть только бинарник
+      ru: Может ли в образе быть только бинарник
+    code: null
+  expected_points:
+  - 'TLS-сертификаты копировать отдельно: COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/;'
+  - часовые пояса — import _ "time/tzdata" в Go;
+  - distroless (gcr.io/distroless/static) — без shell, но с сертификатами, tzdata и пользователем nonroot.
+- id: ri-qea4e019c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Dockerfile: всегда ли RUN создаёт слой'
+      ru: 'Dockerfile: всегда ли RUN создаёт слой'
+    code: null
+  expected_points:
+  - 'Да, каждая инструкция RUN порождает отдельный слой-снимок, независимо от того, что она делает: apt install, mkdir, touch, rm.'
+  - Если команда ничего не изменила в ФС, слой будет нулевого размера.
+  - 'Утверждение RUN создаёт слой только при установке пакетов неверно: слой создаёт любое изменение файловой системы.'
+- id: ri-qeffa3495
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'Dockerfile: COPY и ADD — в чём разница'
+      ru: 'Dockerfile: COPY и ADD — в чём разница'
+    code: null
+  expected_points:
+  - COPY просто копирует файлы из build context (или из другого стейджа через --from).
+  - 'ADD умеет больше:'
+  - автоматически распаковывает локальные tar-архивы (gz, bz2, xz);
+  - скачивает файлы по URL (такие не распаковываются);
+  - в новых версиях умеет клонировать git-репозитории.
+- id: ri-qf2133d82
+  type: knowledge
+  difficulty: 3
+  tags:
+  - docker
+  - theory
+  question:
+    text:
+      en: 'CMD и ENTRYPOINT: разница, как переопределить'
+      ru: 'CMD и ENTRYPOINT: разница, как переопределить'
+    code: null
+  expected_points:
+  - ENTRYPOINT — исполняемый файл контейнера, CMD — аргументы по умолчанию к нему (или команда целиком, если ENTRYPOINT нет).
+  - 'ENTRYPOINT — --entrypoint /bin/sh — command:'
+  - 'CMD — аргументы после имени образа: docker run img --debug — args:'
+  - ENTRYPOINT — образ-приложение, которое всегда запускает одну программу (сервис, CLI-утилита);
+  - 'CMD — команда по умолчанию, которую часто меняют (базовые образы: CMD ["bash"]);'
+  - вместе — фиксированная программа и аргументы по умолчанию.
+  - ENTRYPOINT ["app"] (JSON-массив) — приложение запускается PID 1 и получает сигналы;
+  - ENTRYPOINT app (строка) — запускается /bin/sh -c "app", PID 1 — оболочка.

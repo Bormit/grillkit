@@ -1,0 +1,574 @@
+category: k8s-workloads
+track: real-interviews
+level: all
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k03
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'HPA и VPA: как работают'
+      ru: 'HPA и VPA: как работают'
+    code: null
+  expected_points:
+  - HPA (Horizontal Pod Autoscaler) меняет число реплик Deployment или StatefulSet.
+  - 'Контроллер раз в 15 секунд берёт метрики (CPU и память — из metrics-server; свои метрики — через Prometheus Adapter или KEDA) и считает: желаемые реплики = текущие × (текущая метрика / целевая).'
+  - 'Важно: утилизация CPU считается от requests.'
+  - Без requests HPA по CPU не работает.
+  - Есть стабилизация при уменьшении (по умолчанию 5 минут), чтобы не дёргать реплики.
+- id: ri-b3k08
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_work
+  - trivia
+  question:
+    text:
+      en: 'Job и CronJob: когда использовать'
+      ru: 'Job и CronJob: когда использовать'
+    code: null
+  expected_points:
+  - Job — выполнить задачу до успешного завершения и остановиться (миграции, разовые выгрузки, хуки Helm).
+  - CronJob — создаёт Job по расписанию (бэкапы, отчёты, очистка).
+- id: ri-dc3a03
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: На ноде taint dedicated=gpu:NoSchedule. Встанет ли туда CNI, развёрнутый как DaemonSet?
+      ru: На ноде taint dedicated=gpu:NoSchedule. Встанет ли туда CNI, развёрнутый как DaemonSet?
+    code: null
+  expected_points:
+  - 'Calico, Flannel, kube-proxy — встанут, потому что в их манифестах есть toleration с operator: Exists без ключа: она терпит любой taint.'
+  - 'А произвольный DaemonSet без такой toleration — не встанет: автоматически Kubernetes добавляет DaemonSet-ам toleration только к системным taint-ам, не к пользовательским вроде dedicated=gpu.'
+  - Taint — Эффект
+  - node.kubernetes.io/not-ready, unreachable — NoExecute, без срока
+  - node.kubernetes.io/disk-pressure, memory-pressure, pid-pressure — NoSchedule
+  - node.kubernetes.io/unschedulable — NoSchedule — поэтому DaemonSet-поды остаются на ноде после kubectl cordon и drain их пропускает (--ignore-daemonsets)
+  - node.kubernetes.io/network-unavailable — NoSchedule, только для подов с hostNetwork
+- id: ri-n2910a01
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: 'Шедулер и поды без requests: как он выбирает ноду, если часть деплойментов без ресурсов'
+      ru: 'Шедулер и поды без requests: как он выбирает ноду, если часть деплойментов без ресурсов'
+    code: null
+  expected_points:
+  - Шедулер смотрит только на requests.
+  - Не на limits и не на реальное потребление.
+  - Под без requests для фильтрации весит 0 CPU и 0 памяти, поэтому влезает на любую ноду.
+  - Шедулер не видит, что эти 10 деплойментов реально съедают память, и нода оказывается переподписана.
+  - Дальше начинаются OOM и eviction.
+  - 'Отсекаются ноды, где не проходит хотя бы одно условие:'
+  - 'NodeResourcesFit: allocatable ноды минус сумма requests уже стоящих подов должно быть ≥ requests нового пода;'
+  - taints и tolerations, nodeSelector и affinity;
+- id: ri-n2910a06
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - exp
+  question:
+    text:
+      en: 'Пробы liveness, readiness, startup: что делают и кто их пишет'
+      ru: 'Пробы liveness, readiness, startup: что делают и кто их пишет'
+    code: null
+  expected_points:
+  - Эндпоинты /healthz и /ready пишут разработчики в коде сервиса.
+  - В общем Helm-чарте уже заданы проверки здоровья по умолчанию — их ведёт DevOps.
+  - Если у сервиса другие пути или он долго стартует, разработчик меняет путь и задержку в values своего сервиса через MR.
+  - Обе стороны, и это стоит сказать прямо.
+  - Разработчики пишут в приложении эндпоинты здоровья и решают, что значит приложение готово.
+  - DevOps задаёт параметры проб в манифесте или чарте и задаёт стандарт для всех сервисов.
+  - Договариваются вместе.
+  - Интервьюер этим вопросом проверяет, понимаешь ли ты, что пробы — это контракт между приложением и платформой, а не строчка в YAML.
+- id: ri-nemp02
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'QoS-классы и ресурсы пода из нескольких контейнеров: когда Guaranteed, где ещё используются requests и limits'
+      ru: 'QoS-классы и ресурсы пода из нескольких контейнеров: когда Guaranteed, где ещё используются requests и limits'
+    code: null
+  expected_points:
+  - Requests и limits задаются на каждый контейнер.
+  - QoS-класс считается по всем контейнерам пода сразу.
+  - Guaranteed — только если у каждого контейнера requests = limits и по CPU, и по памяти.
+  - Заданы оба недостаточно — это самая частая ошибка на собеседованиях.
+  - Класс — Условие — При нехватке памяти
+  - Guaranteed — у всех контейнеров requests = limits по CPU и памяти (если задан только limit — request приравнивается к нему) — последними, oom_score_adj −997
+  - Burstable — хотя бы у одного контейнера есть request или limit, но не Guaranteed — по превышению requests
+  - BestEffort — ни у одного контейнера ничего не задано — первыми, oom_score_adj 1000
+- id: ri-nemp03
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: 'Разнородный кластер: как отправить GPU-приложения только на GPU-ноды и не пустить туда остальных'
+      ru: 'Разнородный кластер: как отправить GPU-приложения только на GPU-ноды и не пустить туда остальных'
+    code: null
+  expected_points:
+  - Нужны две вещи, и сильный ответ называет обе.
+  - 'Притянуть GPU-поды на GPU-ноды: nodeSelector или node affinity, а лучше запрос ресурса nvidia.com/gpu.'
+  - 'Не пустить остальные поды на дорогие GPU-ноды: taint на нодах и toleration только у GPU-приложений.'
+  - 'Affinity без taint решает только половину задачи: обычные поды спокойно займут GPU-ноды, и GPU-подам не хватит места.'
+  - toleration разрешает, но не притягивает.
+  - DaemonSet-ы (логи, мониторинг) должны иметь toleration, иначе на GPU-нодах не будет агентов;
+  - 'GPU нельзя поделить обычными requests: целое число карт.'
+  - Механизм — Чьё свойство — Действие — Типичные задачи
+- id: ri-q15a56030
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как лучше выставлять requests и limits, равными или нет?
+      ru: Как лучше выставлять requests и limits, равными или нет?
+    code: null
+  expected_points:
+  - Единого правила всегда равны нет.
+  - 'Общепринятая практика разная для памяти и CPU: память request = limit, CPU — request по реальному потреблению, лимит CPU часто не ставят.'
+  - Нужно объяснить почему и как это связано с QoS-классами.
+  - Класс — Условие — Порядок выселения при нехватке памяти на ноде
+  - Guaranteed — У каждого контейнера requests = limits и по CPU, и по памяти — Последними
+  - Burstable — Хотя бы у одного контейнера указаны requests или limits, но не Guaranteed — В середине, сначала те, кто сильнее превысил requests
+  - BestEffort — Ни requests, ни limits не указаны ни у одного контейнера — Первыми
+- id: ri-q1b1fd1bb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Как подобрать requests и limits для «тяжёлого» Java-приложения: что нужно знать про размер и heap'
+      ru: 'Как подобрать requests и limits для «тяжёлого» Java-приложения: что нужно знать про размер и heap'
+    code: null
+  expected_points:
+  - 'Здоровое в устах интервьюера значит большое: сколько памяти ему нужно.'
+  - Правильная реакция на такой вопрос — задать встречные вопросы о параметрах приложения, а не говорить не знаю, сколько обычно потребляет Java.
+  - Какие -Xmx / MaxRAMPercentage заданы сейчас и сколько реально занято heap после GC?
+  - Сколько потоков (пулы Tomcat, Kafka-консьюмеры)?
+  - Есть ли in-memory кэш (Caffeine, Ehcache) и какого размера?
+  - Какие пики нагрузки и как часто?
+  - Это сервис с постоянной нагрузкой или батч, который периодически обрабатывает большие объёмы?
+- id: ri-q1ec0dffd
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - exp
+  question:
+    text:
+      en: Был ли опыт со stateful-приложениями (PV/PVC)? Как разворачивали и поддерживали?
+      ru: Был ли опыт со stateful-приложениями (PV/PVC)? Как разворачивали и поддерживали?
+    code: null
+  expected_points:
+  - 'Данные баз в Kubernetes не держим: PostgreSQL, Kafka и Elasticsearch — на отдельных серверах.'
+  - Тем, кому в кластере нужен диск, его даёт ceph-csi из Ceph RBD, pool kubernetes.
+  - Бэкап манифестов и дисков — Velero в S3 на Ceph.
+  - 'PersistentVolume (PV) — конкретный том: диск в СХД, RBD-образ Ceph, каталог на ноде.'
+  - 'PersistentVolumeClaim (PVC) — заявка пода на том: размер и режим доступа.'
+  - 'StorageClass — описывает, как создавать тома по заявкам: какой CSI-драйвер (provisioner), какие параметры.'
+  - CSI-драйвер — плагин конкретного хранилища, который создаёт, подключает и монтирует тома.
+  - 'accessModes: ReadWriteOnce (том подключён к одной ноде; типично для блочных дисков и БД), ReadWriteOncePod (строго один под), ReadOnlyMany, ReadWriteMany (много нод одновременно; NFS, CephFS);'
+- id: ri-q1ec66d0d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Какие requests и limits по памяти и CPU ставить Java-приложению в Kubernetes?
+      ru: Какие requests и limits по памяти и CPU ставить Java-приложению в Kubernetes?
+    code: null
+  expected_points:
+  - Для Java нельзя назначить лимит, не учитывая устройство памяти JVM.
+  - Heap — только часть потребления.
+  - Если heap задан неправильно, JVM либо не использует выделенную память, либо выходит за лимит и получает OOMKilled.
+  - Область — Что там — Чем ограничивается
+  - Heap — Объекты приложения — -XX:MaxRAMPercentage или -Xmx
+  - Metaspace — Метаданные классов — -XX:MaxMetaspaceSize (по умолчанию не ограничен)
+  - Стеки потоков — По ~1 МБ на поток — -Xss, количество потоков
+  - Code cache — Скомпилированный JIT код — -XX:ReservedCodeCacheSize
+- id: ri-q2194bcaa
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Можно ли из Deployment сделать DaemonSet, не используя kind: DaemonSet?'
+      ru: 'Можно ли из Deployment сделать DaemonSet, не используя kind: DaemonSet?'
+    code: null
+  expected_points:
+  - Deployment не реагирует на изменение топологии кластера — добавили ноду, он туда не поедет, пока руками не увеличишь replicas;
+  - anti-affinity гарантирует "не больше одного на ноду", но не "есть на каждой" — если реплик меньше, чем нод, часть нод останется пустой;
+  - DaemonSet автоматически толерантен к ряду системных taint'ов, у Deployment tolerations надо прописывать вручную.
+- id: ri-q21b1f89d
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что такое init-контейнер и sidecar? Есть ли в кубе такая сущность, как контейнер?
+      ru: Что такое init-контейнер и sidecar? Есть ли в кубе такая сущность, как контейнер?
+    code: null
+  expected_points:
+  - Минимальная единица, которой управляет Kubernetes, — под.
+  - Контейнер — не отдельный объект API, а часть спецификации пода.
+  - 'В поде бывают три вида контейнеров: init, основные и сайдкары (в новых версиях — нативные сайдкары).'
+  - 'Частые ошибки: считать, что сайдкар подменяет рабочий контейнер на ходу, и что pause-контейнер помнит IP при смене реплик — оба утверждения неверны.'
+  - Тип — Когда работает — Порядок — Примеры
+  - Init — До основных, до успешного завершения — Строго по очереди — Миграции, ожидание зависимостей, vault-agent-init
+  - Основной — Всё время жизни пода — Параллельно — Приложение
+  - Сайдкар (обычный) — Параллельно с основным — Без гарантий порядка — Старые схемы с Envoy, Fluent Bit в поде
+- id: ri-q33774dcb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Под и контейнер: разница'
+      ru: 'Под и контейнер: разница'
+    code: null
+  expected_points:
+  - 'делят сетевой namespace: у пода один IP, контейнеры общаются друг с другом через localhost и не могут занять один и тот же порт;'
+  - делят IPC и могут делить тома (volumes);
+  - всегда размещаются на одной ноде и планируются вместе;
+  - имеют общий жизненный цикл.
+- id: ri-q4012fc49
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Разница между ReplicaSet и Deployment?
+      ru: Разница между ReplicaSet и Deployment?
+    code: null
+  expected_points:
+  - стратегии обновления (RollingUpdate с maxSurge/maxUnavailable, либо Recreate);
+  - историю ревизий и откаты (kubectl rollout undo);
+  - паузу/возобновление раскатки.
+- id: ri-q4dc45220
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что происходит после kubectl apply манифеста Deployment (до Running)
+      ru: Что происходит после kubectl apply манифеста Deployment (до Running)
+    code: null
+  expected_points:
+  - аутентификация — кто ты (сертификат, токен, OIDC);
+  - авторизация — можно ли (RBAC);
+  - mutating admission — дефолты, sidecar-ы (Vault Injector, Istio);
+  - валидация схемы;
+  - validating admission — вебхуки, ValidatingAdmissionPolicy, Kyverno;
+  - запись в etcd, ответ клиенту.
+  - filter — requests против свободного allocatable, taints и tolerations, nodeSelector и affinity, hostPort, тома;
+  - score — балансировка, preferred affinity, topology spread;
+- id: ri-q54b6b886
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_work
+  - trivia
+  question:
+    text:
+      en: Максимальное количество контейнеров в поде
+      ru: Максимальное количество контейнеров в поде
+    code: null
+  expected_points:
+  - 110 подов на ноду — значение kubelet --max-pods по умолчанию.
+  - 'официальные рекомендации к размеру кластера: до 5000 нод, 150 000 подов, 300 000 контейнеров всего.'
+- id: ri-q5c3a9c9c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как через pod anti-affinity разнести реплики приложения по разным нодам
+      ru: Как через pod anti-affinity разнести реплики приложения по разным нодам
+    code: null
+  expected_points:
+  - 'topologyKey: kubernetes.io/hostname — ключевая строка: она задаёт, что "домен уникальности" — это одна нода. Правило required жёсткое: если свободной ноды без такого пода нет, новый под останется в Pending.'
+- id: ri-q64928ccb
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: 'Deployment, ReplicaSet и DaemonSet: разница'
+      ru: 'Deployment, ReplicaSet и DaemonSet: разница'
+    code: null
+  expected_points:
+  - Объект — Что делает — Когда
+  - ReplicaSet — держит N одинаковых подов по селектору — напрямую почти не используют
+  - Deployment — ReplicaSet-ы + стратегия обновления (RollingUpdate, Recreate), история ревизий, откат — stateless-приложения
+  - StatefulSet — стабильные имена (db-0, db-1), свой PVC на каждый под (volumeClaimTemplates), порядок запуска и остановки, DNS через headless Service — БД, Kafka, ZooKeeper, всё с идентичностью
+  - DaemonSet — по одному поду на каждую (подходящую) ноду, новые ноды получают под автоматически — агенты логов и мониторинга, CNI, kube-proxy
+  - Job / CronJob — выполнить до завершения / по расписанию — миграции, бэкапы
+- id: ri-q72f748d5
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: Приложение работает в одной копии, его нода вышла из строя. Что будет с приложением и с данными?
+      ru: Приложение работает в одной копии, его нода вышла из строя. Что будет с приложением и с данными?
+    code: null
+  expected_points:
+  - Нужно описать, что делает Kubernetes по времени, и чем отличается поведение Deployment и StatefulSet.
+  - А для данных — чем отличается локальный диск от сетевого.
+  - Ответ без внешнего балансировщика не обратимся по DNS мимо вопроса.
+  - Время — Что происходит
+  - 0 с — Нода падает, kubelet перестаёт обновлять Lease
+  - '~40 с — node-monitor-grace-period: нода NotReady/Unknown, taint node.kubernetes.io/unreachable:NoExecute'
+  - '~5 мин 40 с — Истекает tolerationSeconds: 300 у подов, они помечаются на удаление'
+  - Далее, Deployment — ReplicaSet создаёт новый под на живой ноде
+- id: ri-q90935157
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Сколько реплик пода поднимет DaemonSet? Одну?
+      ru: Сколько реплик пода поднимет DaemonSet? Одну?
+    code: null
+  expected_points:
+  - проходит nodeSelector и nodeAffinity из шаблона пода, если они заданы;
+  - не имеет taint'ов, для которых у пода нет toleration.
+- id: ri-q941ffc0b
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - exp
+  question:
+    text:
+      en: Из чего ты исходил, подбирая requests и limits для приложений? Какие значения у тебя «стандартные»?
+      ru: Из чего ты исходил, подбирая requests и limits для приложений? Какие значения у тебя «стандартные»?
+    code: null
+  expected_points:
+  - Раньше limits ставили на глаз с запасом.
+  - 'Я перевёл requests на реальное потребление: брал p95 за две недели из Grafana, limits — с запасом сверху.'
+  - Плотность нод выросла на 15%.
+  - Для памяти limit оставляем, для CPU limit не ставим, чтобы не было throttling.
+  - Ставил стандартные, потом правил по мониторингу — правильная идея, но без конкретики.
+  - 'А стандарт одно ядро и 4 гигабайта для Go сильно завышен: типичный Go-сервис живёт на 100–200m CPU и 128–256 МБ.'
+  - 'Сильный ответ описывает метод: какие метрики, какой перцентиль, за какой период, какой запас.'
+  - Тип — CPU request — Память (request = limit)
+- id: ri-q9aea84d1
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что такое tolerations и зачем
+      ru: Что такое tolerations и зачем
+    code: null
+  expected_points:
+  - Taint ставится на ноду и отталкивает поды, toleration ставится в под и разрешает ему игнорировать конкретный taint.
+  - 'У taint три эффекта: NoSchedule (новые поды не размещать), PreferNoSchedule (по возможности не размещать), NoExecute (не размещать и выселить уже работающие).'
+- id: ri-qa3a49c45
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: Почему не ставить requests всегда равными limits, если можно указать любые значения?
+      ru: Почему не ставить requests всегда равными limits, если можно указать любые значения?
+    code: null
+  expected_points:
+  - Интервьюер добивался ответа чем приходится платить за равенство.
+  - 'Указать можно что угодно, вопрос в цене: равные значения резервируют пик, и кластер простаивает.'
+- id: ri-qa3a92fdd
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Почему у подов StatefulSet свои DNS-имена, что это даёт?
+      ru: Почему у подов StatefulSet свои DNS-имена, что это даёт?
+    code: null
+  expected_points:
+  - 'Кластерные stateful-системы требуют, чтобы узлы обращались к конкретным экземплярам: к лидеру, к реплике, к соседу по кластеру.'
+  - Обычный Service балансирует на случайный под, это не подходит.
+  - Headless service создаёт DNS-запись для каждого пода, и благодаря стабильным именам эти адреса переживают пересоздание.
+  - 'Kafka: advertised.listeners каждого брокера указывает на его DNS-имя, клиенты подключаются к нужному брокеру.'
+  - 'ZooKeeper, etcd: в конфиге перечислены все участники: server.0=zk-0.zk-headless:2888:3888 и т. д.'
+  - 'PostgreSQL с репликацией: реплика подключается к мастеру по имени pg-0.pg-headless.'
+  - 'Elasticsearch: discovery.seed_hosts по именам мастер-нод.'
+- id: ri-qbe8a08cf
+  type: knowledge
+  difficulty: 2
+  tags:
+  - k8s_work
+  - trivia
+  question:
+    text:
+      en: Минимальное количество контейнеров в поде
+      ru: Минимальное количество контейнеров в поде
+    code: null
+  expected_points:
+  - В спецификации пода обязателен хотя бы один контейнер в containers.
+  - Init-контейнеры в это число не входят.
+- id: ri-qd36fed50
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: В кластере 10 воркеров и 3 мастера, Ingress развернули как DaemonSet. Сколько будет подов?
+      ru: В кластере 10 воркеров и 3 мастера, Ingress развернули как DaemonSet. Сколько будет подов?
+    code: null
+  expected_points:
+  - 'На мастерах под не появится, потому что на control-plane нодах стоит taint:'
+- id: ri-qdffb76e8
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как достать (большой) файл из пода
+      ru: Как достать (большой) файл из пода
+    code: null
+  expected_points:
+  - 'Способы от простого к обходным:'
+- id: ri-qe40c20be
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Что такое requests и limits, как Kubernetes их использует, что требуется от приложения
+      ru: Что такое requests и limits, как Kubernetes их использует, что требуется от приложения
+    code: null
+  expected_points:
+  - Requests — то, под что шедулер резервирует место на ноде, и гарантированная доля при конкуренции.
+  - Limits — потолок.
+  - При превышении CPU троттлится, память — убивает (OOMKilled).
+  - 'CPU request → вес cpu.weight: действует только при конкуренции, свободный CPU можно брать сверх request;'
+  - CPU limit → квота CFS cpu.max (N мкс за период 100 мс).
+  - memory limit → memory.max, превышение → OOM killer → exit code 137;
+  - memory request — для шедулера и порядка выселения (первыми — поды, превысившие requests).
+  - шедулер — только requests, не limits и не фактическое потребление;
+- id: ri-qe690d951
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как сделать, чтобы DaemonSet не запускался на одной определённой ноде?
+      ru: Как сделать, чтобы DaemonSet не запускался на одной определённой ноде?
+    code: null
+  expected_points:
+  - 'Почему не taint: NoSchedule запрещает размещение всем подам без toleration.'
+  - 'Почему не nodeSelector: умеет только равно.'
+  - 'Почему не podAntiAffinity: он про отношения между подами, а не между подом и нодой.'
+- id: ri-qe6f651fc
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: В чём разница между Deployment и StatefulSet?
+      ru: В чём разница между Deployment и StatefulSet?
+    code: null
+  expected_points:
+  - Deployment управляет взаимозаменяемыми подами через ReplicaSet.
+  - 'StatefulSet управляет подами с идентичностью: стабильное имя, свой том, порядок.'
+  - Частая ошибка — путать StatefulSet с ReplicaSet, это две разные вещи.
+  - 'Имена подов — Случайные: orders-7d9f-abc — Порядковые и стабильные: store-0, store-1'
+  - Тома — Общий шаблон, PVC один на всех или нет — Свой PVC на каждый под, сохраняется при пересоздании
+  - Порядок создания и удаления — Параллельно — По порядку (OrderedReady) или параллельно (Parallel)
+  - Обновление — Сначала новые поды, потом удаление старых (maxSurge) — По одному с конца, сначала удаление старого, потом создание нового
+  - DNS — Один адрес сервиса — Свой адрес у каждого пода через headless service
+- id: ri-qf782dc67
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_work
+  - case
+  question:
+    text:
+      en: 'Кейс: stateful-сервис с локальным диском, две копии одновременно не переживёт. Как будешь разворачивать?'
+      ru: 'Кейс: stateful-сервис с локальным диском, две копии одновременно не переживёт. Как будешь разворачивать?'
+    code: null
+  expected_points:
+  - 'В условии три ограничения: состояние на диске, диск локальный (привязан к ноде), одновременно может работать только одна копия.'
+  - Нужно гарантировать, что две копии не окажутся запущены ни при обновлении, ни при сбое.
+  - Ответ один общий диск, три реплики прямо противоречит условию.
+  - Режим — Гарантия
+  - ReadWriteOnce (RWO) — Том смонтирован на одной ноде. Несколько подов на этой ноде могут смонтировать его одновременно
+  - ReadWriteOncePod (RWOP) — Том смонтирован в одном поде во всём кластере. Нужен CSI-драйвер, GA с 1.29
+  - ReadOnlyMany (ROX) — Чтение со многих нод
+  - ReadWriteMany (RWX) — Запись со многих нод (NFS, CephFS). Для БД не подходит
+- id: ri-qfafb6f3e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_work
+  - theory
+  question:
+    text:
+      en: Как пользователь узнаёт статус пода
+      ru: Как пользователь узнаёт статус пода
+    code: null
+  expected_points:
+  - Kubelet патчит status пода (subresource pods/status) через API server, kubectl get pod читает его оттуда.
+  - 'Отдельно пишутся Events (FailedScheduling, Pulling, BackOff) — первое, куда смотреть при дебаге: kubectl describe pod, kubectl get events.'

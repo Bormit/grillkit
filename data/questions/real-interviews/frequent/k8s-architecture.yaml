@@ -1,0 +1,185 @@
+category: k8s-architecture
+track: real-interviews
+level: frequent
+description: Реальные вопросы с собеседований DevOps
+questions:
+- id: ri-b3k05
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: Отказоустойчивость Kubernetes и георезервирование
+      ru: Отказоустойчивость Kubernetes и георезервирование
+    code: null
+  expected_points:
+  - 'Внутри одного ЦОД: три мастера (кворум etcd), несколько воркеров, распределение реплик по нодам и стойкам, балансировщик перед apiserver.'
+  - 'Растягивать один кластер между удалёнными ЦОД плохо: etcd чувствителен к задержке (каждая запись ждёт подтверждения большинства), и обрыв связи между площадками ломает кворум.'
+  - Правильно — отдельный кластер на каждую площадку и распределение трафика между ними.
+  - 3 или 5 control-plane нод, etcd на быстрых дисках, apiserver за VIP или балансировщиком;
+  - реплики ≥ 2, topologySpreadConstraints или anti-affinity по нодам и зонам;
+  - PodDisruptionBudget, чтобы обслуживание не убило все реплики разом;
+  - бэкапы etcd и манифестов (Velero).
+  - одинаковые кластеры в каждом ЦОД, деплой через GitOps (Argo CD с ApplicationSet на все кластеры) — конфигурация одна;
+- id: ri-q23c3090c
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Как обновить Kubernetes на новую версию, что ломалось
+      ru: Как обновить Kubernetes на новую версию, что ломалось
+    code: null
+  expected_points:
+  - Через Kubespray, плейбук upgrade-cluster.yml, строго по одной минорной версии.
+  - Ноды обновляются по одной, поды с них выводятся заранее.
+  - 'Порядок окружений: test → stage → prod.'
+  - PodDisruptionBudget в общем чарте не даёт вывести сразу все копии сервиса.
+  - 'только на одну минорную версию за раз: 1.29 → 1.30 → 1.31;'
+  - 'version skew: первым обновляется kube-apiserver; kubelet может отставать от apiserver (на три минорные версии с 1.28, раньше на две), но не опережать;'
+  - 'порядок: etcd (если меняется) → control plane по одному → воркеры группами → аддоны;'
+  - сначала тестовый кластер, потом прод.
+- id: ri-q29065a46
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: 'Кворум etcd: что это, сколько нод и почему'
+      ru: 'Кворум etcd: что это, сколько нод и почему'
+    code: null
+  expected_points:
+  - Членов etcd — Кворум — Переживёт отказ
+  - 1 — 1 — 0
+  - 2 — 2 — 0
+  - 3 — 2 — 1
+  - 4 — 3 — 1
+  - 5 — 3 — 2
+  - 6 — 4 — 2
+  - 7 — 4 — 3
+- id: ri-q49c51e17
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Из каких компонентов состоит кластер, кто что делает
+      ru: Из каких компонентов состоит кластер, кто что делает
+    code: null
+  expected_points:
+  - 'kube-apiserver — единственная точка входа и единственный, кто пишет в etcd: аутентификация, авторизация, admission, валидация, watch для остальных;'
+  - etcd — хранилище всего состояния кластера, ключ-значение с Raft-консенсусом;
+  - kube-scheduler — выбирает ноду для подов без nodeName;
+  - kube-controller-manager — контроллеры (Deployment, ReplicaSet, Node, EndpointSlice, Job, ServiceAccount…), приводят состояние к желаемому;
+  - 'cloud-controller-manager — только в облаке: балансировщики, маршруты, ноды через API облака.'
+  - kubelet — запускает поды через CRI, монтирует тома через CSI, вызывает CNI, выполняет пробы, отчитывается о статусе;
+  - container runtime — containerd или CRI-O (Docker через dockershim убран в 1.24);
+  - kube-proxy — правила iptables или IPVS для Service.
+- id: ri-q50b7526e
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: Чем и как разворачивал кластер с нуля
+      ru: Чем и как разворачивал кластер с нуля
+    code: null
+  expected_points:
+  - 'Ansible готовит серверы: отключает swap, грузит модули ядра overlay и br_netfilter, ставит sysctl.'
+  - 'Дальше Kubespray: в inventory мастера, воркеры и etcd, в переменных — Calico, kube-proxy в режиме IPVS и адрес API на VIP HAProxy.'
+  - 'Запускаем cluster.yml, проверяем: ноды Ready, тестовый под стартует, DNS работает.'
+  - Потом ставим ArgoCD, и всё остальное ставится уже через git.
+  - 'Kubernetes the Hard Way — всё руками: PKI, kubeconfig-и, etcd, systemd-юниты.'
+  - 'kubeadm — база: init и join, сам генерирует PKI и static pods control plane.'
+  - Kubespray — Ansible поверх kubeadm, HA из коробки.
+  - RKE2, k3s, k0s — дистрибутивы одним бинарником;
+- id: ri-q5c0621f6
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - theory
+  question:
+    text:
+      en: Что такое CRD и зачем
+      ru: Что такое CRD и зачем
+    code: null
+  expected_points:
+  - ServiceMonitor, PrometheusRule — Prometheus Operator;
+  - Certificate, ClusterIssuer — cert-manager;
+  - Application — Argo CD;
+  - Kafka, KafkaTopic — Strimzi; postgresql — Zalando, Cluster — CloudNativePG;
+  - IPAddressPool — MetalLB; ExternalSecret — ESO.
+  - версии и conversion webhook при смене схемы;
+  - удаление CRD удаляет все объекты этого типа — осторожно;
+  - Helm ставит CRD из каталога crds/ и не обновляет их при upgrade — обновляют отдельно;
+- id: ri-qb15770ee
+  type: knowledge
+  difficulty: 4
+  tags:
+  - k8s_arch
+  - case
+  question:
+    text:
+      en: 'Обслуживание воркера: обновить ОС и перезагрузить'
+      ru: 'Обслуживание воркера: обновить ОС и перезагрузить'
+    code: null
+  expected_points:
+  - cordon — нода SchedulingDisabled, текущие поды работают;
+  - drain — cordon + выселение подов через Eviction API с учётом PodDisruptionBudget;
+  - DaemonSet-поды не выселяются (--ignore-daemonsets), emptyDir теряется (--delete-emptydir-data);
+  - поды без контроллера drain не выселит без --force — и они не пересоздадутся.
+  - реплик ≥ 2 и они на разных нодах (topologySpreadConstraints или anti-affinity);
+  - PDB — drain выселяет по одному и ждёт, пока замена станет Ready;
+  - 'корректный shutdown: обработка SIGTERM, preStop: sleep 5–10, чтобы под выпал из endpoints раньше остановки;'
+  - readiness-пробы на новых подах.
+- id: ri-qd8b25dfc
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: 'Чем ты занимался с Kubernetes: разворачивал, администрировал, сопровождал?'
+      ru: 'Чем ты занимался с Kubernetes: разворачивал, администрировал, сопровождал?'
+    code: null
+  expected_points:
+  - В VK помогал разворачивать и администрировать кластеры на bare-metal.
+  - В Самокате кластеры разворачиваем сами через Kubespray, обновляем, поддерживаем.
+  - Моя часть — CI/CD и деплой своих сервисов, cert-manager, LimitRange и ResourceQuota, секреты через Vault, мониторинг и разбор инцидентов.
+  - Развернул кластер с нуля через Kubespray, когда к Самокату присоединяли Мегамаркет и Сберлогистику.
+  - 'Дальше сопровождение: обновления версий — последнее до 1.32, — добавление нод, поддержка аддонов: ingress-контроллер, cert-manager, Argo CD, оператор Vault, Prometheus Operator.'
+  - 'Ежедневно — разбор проблем с подами и настройка ресурсов вместе с разработчиками. [Если было: продление сертификатов, бэкапы etcd, RBAC для команд.]'
+  - развёртывание кластера с нуля (Kubespray, kubeadm);
+  - обновление версий Kubernetes и аддонов;
+- id: ri-qf18dae39
+  type: knowledge
+  difficulty: 3
+  tags:
+  - k8s_arch
+  - exp
+  question:
+    text:
+      en: 'kubeadm или Kubespray: почему выбрали'
+      ru: 'kubeadm или Kubespray: почему выбрали'
+    code: null
+  expected_points:
+  - kubeadm ставит только основу.
+  - Kubespray добавляет отказоустойчивые мастера, сеть, обновление всех нод одним плейбуком — и это тот же Ansible, которым мы настраиваем остальные серверы.
+  - Внутри Kubespray всё равно использует kubeadm.
+  - 'Это не или-или: Kubespray использует kubeadm внутри.'
+  - Kubespray — набор Ansible-ролей, который готовит хосты, ставит runtime, etcd, kubeadm, CNI и аддоны и делает HA. kubeadm — официальная утилита, которая только инициализирует control plane и подключает ноды.
+  - Что делает — init, join, PKI, static pods control plane, upgrade — всё от подготовки ОС до аддонов, через Ansible
+  - Подготовка хостов — вручную (runtime, sysctl, модули, swap) — автоматически
+  - HA control plane — собирать самому (балансировщик для API) — из коробки (nginx-прокси на нодах или внешний LB)
