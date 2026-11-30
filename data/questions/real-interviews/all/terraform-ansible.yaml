@@ -21,6 +21,8 @@ questions:
   - Сбор фактов (модуль setup) — тоже Python на хосте.
   - 'Для каждой задачи: рендер аргументов через Jinja2, упаковка модуля (AnsiballZ), передача по SSH (с pipelining = True — через stdin, без копирования файла), выполнение, JSON с changed, failed, результатом.'
   - По умолчанию задачи идут по всем хостам параллельно (forks, по умолчанию 5), хосты ждут друг друга на каждой задаче (стратегия linear).
+  - Linux или macOS.
+  - Python 3 и ansible-core (или пакет ansible с коллекциями) — ставят через pip/pipx или пакетом ОС;
 - id: ri-b3i02
   type: knowledge
   difficulty: 3
@@ -162,6 +164,77 @@ questions:
   - copy — файл с управляющей машины или содержимое из content:;
   - template — Jinja2-шаблон с переменными (.j2);
   - 'file — каталоги, права, владельцы, симлинки, удаление (state: directory/link/absent);'
+- id: ri-nv05
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible: чем отличаются модули command, shell и raw и когда какой использовать'
+      ru: 'Ansible: чем отличаются модули command, shell и raw и когда какой использовать'
+    code: null
+  expected_points:
+  - 'Все три выполняют команду на хосте, но по-разному:'
+  - Модуль — Как выполняет — Python на хосте — Когда использовать
+  - command — запускает программу напрямую, без shell — нужен — по умолчанию, если нет подходящего модуля
+  - 'shell — через /bin/sh (можно executable: /bin/bash) — нужен — когда нужны возможности shell'
+  - raw — отправляет строку по SSH как есть, мимо системы модулей — не нужен — установить Python на новый хост, сетевые устройства
+- id: ri-nv06
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible: как применить одно условие when к нескольким связанным задачам, не дублируя его'
+      ru: 'Ansible: как применить одно условие when к нескольким связанным задачам, не дублируя его'
+    code: null
+  expected_points:
+  - Объединить задачи в block и написать when один раз на блок.
+  - Условие унаследует каждая задача внутри.
+  - 'include_tasks с when — условие проверяется один раз: ложно — файл с задачами вообще не подключается;'
+  - 'import_tasks с when — работает как блок: условие добавляется к каждой задаче;'
+  - 'when на роли (roles: или include_role) — для целой роли.'
+- id: ri-nv07
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible: как при ошибке задачи внутри block автоматически выполнить откат (rescue)'
+      ru: 'Ansible: как при ошибке задачи внутри block автоматически выполнить откат (rescue)'
+    code: null
+  expected_points:
+  - Да, для этого есть секция rescue.
+  - Если любая задача в block падает, остальные задачи блока пропускаются и выполняются задачи из rescue.
+  - Это аналог try / except.
+  - Если rescue прошёл успешно, хост не считается упавшим.
+  - 'Что упало: в rescue доступны переменные ansible_failed_task и ansible_failed_result.'
+  - Упал сам rescue — хост отмечается упавшим.
+  - 'rescue не срабатывает, если хост стал недоступен (ошибка подключения) или если у задачи стоит ignore_errors: true.'
+- id: ri-nv08
+  type: knowledge
+  difficulty: 3
+  tags:
+  - iac
+  - theory
+  question:
+    text:
+      en: 'Ansible: как выполнить задачу независимо от того, успешно завершился block или упал (always)'
+      ru: 'Ansible: как выполнить задачу независимо от того, успешно завершился block или упал (always)'
+    code: null
+  expected_points:
+  - Секция always у блока.
+  - 'Её задачи выполняются всегда: и после успешного block, и после ошибки, и после rescue.'
+  - Это аналог finally.
+  - block упал, а rescue нет — always выполнится, но потом хост всё равно будет отмечен упавшим;
+  - если хост стал недоступен, задачи на нём уже не выполнятся, в том числе always;
+  - 'похожая настройка для handlers — force_handlers: true: обработчики выполнятся, даже если плейбук упал.'
 - id: ri-pr04
   type: knowledge
   difficulty: 4

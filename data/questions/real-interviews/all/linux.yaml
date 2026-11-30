@@ -437,6 +437,46 @@ questions:
   - -size +2G — больше 2 ГиБ (k, M, G);
   - -xdev — не уходить в другие ФС (/proc, /sys, сетевые монтирования);
   - 2>/dev/null — скрыть Permission denied.
+- id: ri-nv01
+  type: knowledge
+  difficulty: 4
+  tags:
+  - linux
+  - case
+  question:
+    text:
+      en: 'Nginx периодически отвечает с большой задержкой, хотя сервер доступен по SSH: как искать причину'
+      ru: 'Nginx периодически отвечает с большой задержкой, хотя сервер доступен по SSH: как искать причину'
+    code: null
+  expected_points:
+  - 'Сначала понять, где теряется время: в сети до Nginx, в самом Nginx или в бэкенде за ним.'
+  - 'Слово периодически — подсказка: ищи то, что совпадает по времени (cron, бэкапы, ротация логов, пики трафика).'
+  - upstream_response_time почти равен request_time — тормозит бэкенд, идём к нему;
+  - request_time большой, а upstream маленький — время уходит на отдачу клиенту (медленный клиент, большие ответы) или на сам Nginx;
+  - большой upstream_connect_time — бэкенд не успевает принимать соединения.
+  - 'CPU и steal: top, vmstat 1 — колонка st на виртуалке показывает, что ядра забирает гипервизор;'
+  - 'диск: iostat -x 1 — %util, await; Nginx пишет логи и временные файлы прокси на диск;'
+  - 'память и swap: free -m, vmstat 1 (si/so);'
+- id: ri-nv02
+  type: knowledge
+  difficulty: 4
+  tags:
+  - linux
+  - case
+  question:
+    text:
+      en: 'systemctl status nginx показывает active (running), но сайт через Nginx не открывается: что проверять'
+      ru: 'systemctl status nginx показывает active (running), но сайт через Nginx не открывается: что проверять'
+    code: null
+  expected_points:
+  - active (running) значит только, что жив главный процесс Nginx.
+  - Это не значит, что он слушает нужный адрес, что конфиг тот, что ты думаешь, и что до него доходят запросы.
+  - 'Идём по пути запроса: клиент → DNS → сеть и firewall → Nginx → бэкенд.'
+  - Connection refused — на этом адресе и порту никто не слушает;
+  - таймаут — пакеты где-то отбрасывает firewall;
+  - 502 / 504 — Nginx работает, не отвечает бэкенд;
+  - ошибка сертификата, 404 или чужой сайт — проблема в конфиге или TLS.
+  - nginx -t — синтаксис;
 - id: ri-pl02
   type: knowledge
   difficulty: 4

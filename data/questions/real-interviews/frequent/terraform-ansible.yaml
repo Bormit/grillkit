@@ -21,6 +21,8 @@ questions:
   - Сбор фактов (модуль setup) — тоже Python на хосте.
   - 'Для каждой задачи: рендер аргументов через Jinja2, упаковка модуля (AnsiballZ), передача по SSH (с pipelining = True — через stdin, без копирования файла), выполнение, JSON с changed, failed, результатом.'
   - По умолчанию задачи идут по всем хостам параллельно (forks, по умолчанию 5), хосты ждут друг друга на каждой задаче (стратегия linear).
+  - Linux или macOS.
+  - Python 3 и ansible-core (или пакет ansible с коллекциями) — ставят через pip/pipx или пакетом ОС;
 - id: ri-b3i02
   type: knowledge
   difficulty: 3
